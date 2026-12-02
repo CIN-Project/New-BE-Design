@@ -217,6 +217,25 @@ export function BookingEngineAuthProvider({ children }) {
       if (!(raw?.success === true && Number(raw?.errorCode) === 0)) {
         throw new Error(raw?.result || raw?.error || "Sign up failed");
       }
+      // The new member (membership ID, card no) is in result[0]; keep the submitted details for
+      // anything the reply leaves out.
+      const created =
+        Array.isArray(raw?.result) && raw.result.length && typeof raw.result[0] === "object"
+          ? raw.result[0]
+          : raw?.Data || {};
+      raw = {
+        FirstName: form.FirstName,
+        LastName: form.LastName,
+        MobilePrifix: form.MobilePrifix || "+91",
+        MobileNo: form.MobileNo,
+        EmailId: form.EmailId,
+        City: form.City,
+        StateCode: form.StateCode,
+        Country: form.Country,
+        ...Object.fromEntries(
+          Object.entries(created || {}).filter(([, v]) => v !== null && v !== undefined && v !== ""),
+        ),
+      };
     } else {
       raw = await api.updateProfile(authToken, {
         MembershipId: user.MemberId,

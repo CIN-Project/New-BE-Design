@@ -6,172 +6,537 @@ import { useBookingEngineAuth } from "../../context/AuthContext.js";
 import "./LoyaltyUnlockModal.css";
 
 /**
- * Bawa-hotels-next's "Loyalty Club" unlock modal — visual/UX ported 1:1
- * (tab selector, benefit box, single OTP text input styled with
- * letter-spacing to look like digit boxes) but wired to REAL OTP
- * verification via AuthContext instead of bawa's mock ("enter any 4 digits").
- * OTP length is config.otpLength (default 6), matching the real API's
- * validation instead of bawa's cosmetic 4-digit field.
+ * "Loyalty Club" unlock modal, with the same login flow as Amritara's BookingSignIn:
+ *   1. Mobile / Email tab → validated identity + Terms & Privacy agreement → Send OTP.
+ *   2. Enter the OTP → VerifyOtp.
+ *        existing member → unlocked (member rates);
+ *        new member      → 3. Complete Profile (first/last name, mobile, email, state, city,
+ *                             agreement) → sign-up → unlocked.
+ * OTP length is config.otpLength (default 6). config.termsUrl / config.privacyUrl link the
+ * agreement text when set.
  */
+
+const MOBILE_PATTERN = /^[6-9][0-9]{9}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const NAME_PATTERN = /^[A-Za-z][A-Za-z .'-]*$/;
+const EMAIL_MAX = 100;
+const NAME_MAX = 50;
+
+const INDIAN_STATES = [
+  "Andaman and Nicobar Islands",
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chandigarh",
+  "Chhattisgarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jammu and Kashmir",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Ladakh",
+  "Lakshadweep",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Puducherry",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+];
+
+const EMPTY_PROFILE = {
+  FirstName: "",
+  LastName: "",
+  MobileNo: "",
+  EmailId: "",
+  StateCode: "",
+  City: "",
+};
+
 export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStandardRate }) {
   const config = useConfig();
-  const { requestOtp, loginWithOtp } = useBookingEngineAuth();
+  const { requestOtp, loginWithOtp, saveProfileAndRefresh, logout } = useBookingEngineAuth();
   const otpLength = config.otpLength ?? 6;
 
-  const [otpMethod, setOtpMethod] = useState("email");
+  // step: "identity" → "otp" → "profile" (new members only)
+  const [step, setStep] = useState("identity");
+  const [otpMethod, setOtpMethod] = useState("mobile");
   const [identity, setIdentity] = useState("");
+  const [agree, setAgree] = useState(false);
   const [otpValue, setOtpValue] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [isSending, setIsSending] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileAgree, setProfileAgree] = useState(false);
 
   if (!isOpen) return null;
 
   const reset = () => {
-    setOtpMethod("email");
+    setStep("identity");
+    setOtpMethod("mobile");
     setIdentity("");
+    setAgree(false);
     setOtpValue("");
-    setOtpSent(false);
-    setIsVerifying(false);
-    setIsSending(false);
+    setBusy(false);
     setError("");
+    setProfile(EMPTY_PROFILE);
+    setProfileErrors({});
+    setProfileAgree(false);
   };
 
   const handleClose = () => {
+    // A new guest who leaves before completing the profile has no membership: don't keep them
+    // signed in, or member rates would apply without one.
+    if (step === "profile") logout();
     reset();
     onClose?.();
   };
 
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
+  // Switching Mobile / Email starts the identity step afresh (no stale value, OTP or error).
+  const switchMethod = (method) => {
+    if (method === otpMethod) return;
+    setOtpMethod(method);
+    setIdentity("");
+    setOtpValue("");
     setError("");
-    setIsSending(true);
+  };
+
+  const identityError = () => {
+    const value = identity.trim();
+    if (otpMethod === "mobile") {
+      if (!value) return "Please enter your mobile number.";
+      if (!MOBILE_PATTERN.test(value)) return "Please enter a valid 10-digit mobile number.";
+    } else {
+      if (!value) return "Please enter your email address.";
+      if (value.length > EMAIL_MAX) return `Email address cannot exceed ${EMAIL_MAX} characters.`;
+      if (!EMAIL_PATTERN.test(value)) return "Please enter a valid email address.";
+    }
+    if (!agree) return "Please accept the Terms & Conditions and Privacy Policy to continue.";
+    return "";
+  };
+
+  const handleSendOtp = async (e) => {
+    e?.preventDefault();
+    const invalid = identityError();
+    setError(invalid);
+    if (invalid) return;
+    setBusy(true);
     try {
-      const mobile = otpMethod === "mobile" ? identity : "";
-      const email = otpMethod === "email" ? identity : "";
-      const result = await requestOtp(mobile, email);
+      const value = identity.trim();
+      const result = await requestOtp(otpMethod === "mobile" ? value : "", otpMethod === "email" ? value : "");
       if (result.ok) {
-        setOtpSent(true);
+        setOtpValue("");
+        setStep("otp");
       } else {
-        setError(result.message || "Failed to send OTP");
+        setError(result.message || "Failed to send OTP. Please try again.");
       }
     } catch (err) {
-      setError(err.message || "Failed to send OTP");
+      setError(err?.message || "Failed to send OTP. Please try again.");
     } finally {
-      setIsSending(false);
+      setBusy(false);
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (otpValue.length !== otpLength) {
+      setError(`OTP must be ${otpLength} digits.`);
+      return;
+    }
     setError("");
-    setIsVerifying(true);
+    setBusy(true);
     try {
-      const mobile = otpMethod === "mobile" ? identity : "";
-      const email = otpMethod === "email" ? identity : "";
-      const { user } = await loginWithOtp(mobile, otpValue, email);
+      const value = identity.trim();
+      const mobile = otpMethod === "mobile" ? value : "";
+      const email = otpMethod === "email" ? value : "";
+      const { user, isNewUser } = await loginWithOtp(mobile, otpValue, email);
+      if (isNewUser) {
+        // Not a member yet: complete the profile to create the membership (Amritara's flow).
+        setProfile({
+          ...EMPTY_PROFILE,
+          FirstName: user?.FirstName || "",
+          LastName: user?.LastName || "",
+          MobileNo: mobile || user?.MobileNo || "",
+          EmailId: email || user?.EmailId || "",
+        });
+        setProfileErrors({});
+        setProfileAgree(false);
+        setStep("profile");
+        return;
+      }
       onUnlocked?.(user);
       reset();
     } catch (err) {
-      setError(err.message || "OTP verification failed");
+      setError(err?.message || "Invalid OTP. Please enter a valid OTP.");
     } finally {
-      setIsVerifying(false);
+      setBusy(false);
     }
   };
 
+  const updateProfile = (field, value) => {
+    setProfile((p) => ({ ...p, [field]: value }));
+    setProfileErrors((errs) => (errs[field] ? { ...errs, [field]: "" } : errs));
+  };
+
+  const validateProfile = () => {
+    const errs = {};
+    const first = profile.FirstName.trim();
+    const last = profile.LastName.trim();
+    if (!first) errs.FirstName = "Please enter your first name.";
+    else if (!NAME_PATTERN.test(first)) errs.FirstName = "Please enter a valid first name.";
+    if (!last) errs.LastName = "Please enter your last name.";
+    else if (!NAME_PATTERN.test(last)) errs.LastName = "Please enter a valid last name.";
+    if (!MOBILE_PATTERN.test(profile.MobileNo.trim())) errs.MobileNo = "Please enter a valid 10-digit mobile number.";
+    const email = profile.EmailId.trim();
+    if (!email) errs.EmailId = "Please enter your email address.";
+    else if (email.length > EMAIL_MAX) errs.EmailId = `Email address cannot exceed ${EMAIL_MAX} characters.`;
+    else if (!EMAIL_PATTERN.test(email)) errs.EmailId = "Please enter a valid email address.";
+    if (!profile.StateCode) errs.StateCode = "Please select your state.";
+    if (!profile.City.trim()) errs.City = "Please enter your city.";
+    return errs;
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const errs = validateProfile();
+    setProfileErrors(errs);
+    if (Object.keys(errs).length) {
+      setError("");
+      return;
+    }
+    if (!profileAgree) {
+      setError("Please accept the Terms & Conditions and Privacy Policy to complete your profile.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      const user = await saveProfileAndRefresh({
+        FirstName: profile.FirstName.trim(),
+        LastName: profile.LastName.trim(),
+        MobilePrifix: "+91",
+        MobileNo: profile.MobileNo.trim(),
+        EmailId: profile.EmailId.trim(),
+        Country: "India",
+        StateCode: profile.StateCode,
+        City: profile.City.trim(),
+      });
+      onUnlocked?.(user);
+      reset();
+    } catch (err) {
+      setError(err?.message || "Failed to save your profile. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const agreementText = (
+    <>
+      I agree to the{" "}
+      {config.termsUrl ? (
+        <a href={config.termsUrl} target="_blank" rel="noopener noreferrer" className="be-loyalty-link">
+          Terms &amp; Conditions
+        </a>
+      ) : (
+        "Terms & Conditions"
+      )}{" "}
+      and{" "}
+      {config.privacyUrl ? (
+        <a href={config.privacyUrl} target="_blank" rel="noopener noreferrer" className="be-loyalty-link">
+          Privacy Policy
+        </a>
+      ) : (
+        "Privacy Policy"
+      )}
+      .
+    </>
+  );
+
+  const fieldError = (field) =>
+    profileErrors[field] ? <span className="be-loyalty-field-error">{profileErrors[field]}</span> : null;
+
   return (
     <div className="be-loyalty-overlay">
-      <div className="be-loyalty-modal">
+      <div className={`be-loyalty-modal${step === "profile" ? " be-loyalty-modal--wide" : ""}`}>
         <div className="be-loyalty-close" onClick={handleClose}>
           &times;
         </div>
 
         <div className="be-loyalty-header">
           <div className="be-loyalty-sparkle">✦</div>
-          <h3>Loyalty Club</h3>
-          <p className="be-loyalty-subtitle">Verify your details to instantly unlock member rates</p>
+          <h3>{step === "profile" ? "Complete Your Profile" : "Loyalty Club"}</h3>
+          <p className="be-loyalty-subtitle">
+            {step === "profile"
+              ? "You're new to our loyalty programme. Complete your profile to join and unlock member rates."
+              : "Verify your details to instantly unlock member rates"}
+          </p>
         </div>
 
-        {!isVerifying && !otpSent && (
+        {step === "identity" && (
           <div className="be-loyalty-tabs">
             <button
               type="button"
-              onClick={() => setOtpMethod("email")}
-              className={`be-loyalty-tab ${otpMethod === "email" ? "be-loyalty-tab--active" : ""}`}
-            >
-              Email
-            </button>
-            <button
-              type="button"
-              onClick={() => setOtpMethod("mobile")}
+              onClick={() => switchMethod("mobile")}
               className={`be-loyalty-tab ${otpMethod === "mobile" ? "be-loyalty-tab--active" : ""}`}
             >
               Mobile
             </button>
+            <button
+              type="button"
+              onClick={() => switchMethod("email")}
+              className={`be-loyalty-tab ${otpMethod === "email" ? "be-loyalty-tab--active" : ""}`}
+            >
+              Email
+            </button>
           </div>
         )}
 
-        <div className="be-loyalty-benefits">
-          <div className="be-loyalty-benefit-item">
-            <span className="be-loyalty-benefit-icon">✓</span>
-            <span>Instant <strong>member discount</strong> on this booking</span>
+        {step !== "profile" && (
+          <div className="be-loyalty-benefits">
+            <div className="be-loyalty-benefit-item">
+              <span className="be-loyalty-benefit-icon">✓</span>
+              <span>
+                Instant <strong>member discount</strong> on this booking
+              </span>
+            </div>
+            <div className="be-loyalty-benefit-item">
+              <span className="be-loyalty-benefit-icon">✓</span>
+              <span>Early check-in &amp; welcome amenities</span>
+            </div>
           </div>
-          <div className="be-loyalty-benefit-item">
-            <span className="be-loyalty-benefit-icon">✓</span>
-            <span>Early check-in &amp; welcome amenities</span>
-          </div>
-        </div>
+        )}
 
         {error && <p className="be-loyalty-error">{error}</p>}
 
-        {!otpSent ? (
-          <form className="be-loyalty-form" onSubmit={handleSendOtp}>
+        {step === "identity" && (
+          <form className="be-loyalty-form" onSubmit={handleSendOtp} noValidate>
             <div className="be-loyalty-form-group">
               <label htmlFor="be-loyalty-identity">{otpMethod === "email" ? "Email Address" : "Mobile Number"}</label>
-              <input
-                id="be-loyalty-identity"
-                type={otpMethod === "email" ? "email" : "tel"}
-                value={identity}
-                onChange={(e) => setIdentity(e.target.value)}
-                placeholder={otpMethod === "email" ? "you@example.com" : "+91 98765 43210"}
-                required
-                className="be-loyalty-input"
-              />
+              {otpMethod === "mobile" ? (
+                <div className="be-loyalty-phone">
+                  <span className="be-loyalty-phone-prefix">+91</span>
+                  <input
+                    id="be-loyalty-identity"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    value={identity}
+                    onChange={(e) => {
+                      setIdentity(e.target.value.replace(/\D/g, "").slice(0, 10));
+                      if (error) setError("");
+                    }}
+                    maxLength={10}
+                    placeholder="Enter 10-digit mobile number"
+                    className="be-loyalty-input"
+                  />
+                </div>
+              ) : (
+                <input
+                  id="be-loyalty-identity"
+                  type="email"
+                  autoComplete="email"
+                  value={identity}
+                  onChange={(e) => {
+                    setIdentity(e.target.value.replace(/\s/g, "").slice(0, EMAIL_MAX));
+                    if (error) setError("");
+                  }}
+                  maxLength={EMAIL_MAX}
+                  placeholder="you@example.com"
+                  className="be-loyalty-input"
+                />
+              )}
             </div>
-            <button type="submit" className="be-loyalty-submit-btn" disabled={isSending}>
-              {isSending ? "Sending..." : "Send Verification OTP"}
-            </button>
-          </form>
-        ) : (
-          <form className="be-loyalty-form" onSubmit={handleVerifyOtp}>
-            <p className="be-loyalty-otp-sent-info">
-              We sent a {otpLength}-digit verification code to <strong>{identity}</strong>
-            </p>
-            <div className="be-loyalty-form-group" style={{ alignItems: "center" }}>
-              <label>Enter {otpLength}-Digit OTP</label>
+            <label className="be-loyalty-checkbox">
               <input
-                type="text"
-                inputMode="numeric"
-                pattern={`[0-9]{${otpLength}}`}
-                maxLength={otpLength}
-                value={otpValue}
-                onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, "").slice(0, otpLength))}
-                placeholder={"•".repeat(otpLength)}
-                required
-                className="be-loyalty-input be-loyalty-otp-input"
+                type="checkbox"
+                checked={agree}
+                onChange={(e) => {
+                  setAgree(e.target.checked);
+                  if (error) setError("");
+                }}
               />
-            </div>
-            <button type="submit" className="be-loyalty-submit-btn" disabled={isVerifying || otpValue.length !== otpLength}>
-              {isVerifying ? "Verifying..." : "Verify & Unlock Rate"}
-            </button>
-            <button type="button" onClick={() => setOtpSent(false)} className="be-loyalty-cancel-link">
-              ← Edit Details
+              <span>{agreementText}</span>
+            </label>
+            <button type="submit" className="be-loyalty-submit-btn" disabled={busy}>
+              {busy ? "Sending..." : "Send Verification OTP"}
             </button>
           </form>
         )}
 
-        {!isVerifying && (
+        {step === "otp" && (
+          <form className="be-loyalty-form" onSubmit={handleVerifyOtp} noValidate>
+            <p className="be-loyalty-otp-sent-info">
+              We sent a {otpLength}-digit verification code to{" "}
+              <strong>{otpMethod === "mobile" ? `+91 ${identity}` : identity}</strong>
+            </p>
+            <div className="be-loyalty-form-group" style={{ alignItems: "center" }}>
+              <label htmlFor="be-loyalty-otp">Enter {otpLength}-Digit OTP</label>
+              <input
+                id="be-loyalty-otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={otpLength}
+                value={otpValue}
+                onChange={(e) => {
+                  setOtpValue(e.target.value.replace(/\D/g, "").slice(0, otpLength));
+                  if (error) setError("");
+                }}
+                placeholder={"•".repeat(otpLength)}
+                className="be-loyalty-input be-loyalty-otp-input"
+              />
+            </div>
+            <button type="submit" className="be-loyalty-submit-btn" disabled={busy || otpValue.length !== otpLength}>
+              {busy ? "Verifying..." : "Verify & Unlock Rate"}
+            </button>
+            <div className="be-loyalty-otp-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("identity");
+                  setOtpValue("");
+                  setError("");
+                }}
+                className="be-loyalty-cancel-link"
+                disabled={busy}
+              >
+                ← Edit Details
+              </button>
+              <button type="button" onClick={handleSendOtp} className="be-loyalty-cancel-link" disabled={busy}>
+                Resend OTP
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === "profile" && (
+          <form className="be-loyalty-form" onSubmit={handleSaveProfile} noValidate>
+            <div className="be-loyalty-grid">
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-first">First Name *</label>
+                <input
+                  id="be-loyalty-first"
+                  autoComplete="given-name"
+                  value={profile.FirstName}
+                  maxLength={NAME_MAX}
+                  onChange={(e) => updateProfile("FirstName", e.target.value)}
+                  placeholder="First name"
+                  className="be-loyalty-input"
+                />
+                {fieldError("FirstName")}
+              </div>
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-last">Last Name *</label>
+                <input
+                  id="be-loyalty-last"
+                  autoComplete="family-name"
+                  value={profile.LastName}
+                  maxLength={NAME_MAX}
+                  onChange={(e) => updateProfile("LastName", e.target.value)}
+                  placeholder="Last name"
+                  className="be-loyalty-input"
+                />
+                {fieldError("LastName")}
+              </div>
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-mobile">Mobile Number *</label>
+                <div className="be-loyalty-phone">
+                  <span className="be-loyalty-phone-prefix">+91</span>
+                  <input
+                    id="be-loyalty-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    value={profile.MobileNo}
+                    maxLength={10}
+                    readOnly={otpMethod === "mobile"}
+                    onChange={(e) => updateProfile("MobileNo", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    placeholder="10-digit mobile number"
+                    className="be-loyalty-input"
+                  />
+                </div>
+                {fieldError("MobileNo")}
+              </div>
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-email">Email Address *</label>
+                <input
+                  id="be-loyalty-email"
+                  type="email"
+                  value={profile.EmailId}
+                  maxLength={EMAIL_MAX}
+                  readOnly={otpMethod === "email"}
+                  onChange={(e) => updateProfile("EmailId", e.target.value.replace(/\s/g, ""))}
+                  placeholder="you@example.com"
+                  className="be-loyalty-input"
+                />
+                {fieldError("EmailId")}
+              </div>
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-state">State *</label>
+                <select
+                  id="be-loyalty-state"
+                  value={profile.StateCode}
+                  onChange={(e) => updateProfile("StateCode", e.target.value)}
+                  className="be-loyalty-input"
+                >
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                {fieldError("StateCode")}
+              </div>
+              <div className="be-loyalty-form-group">
+                <label htmlFor="be-loyalty-city">City *</label>
+                <input
+                  id="be-loyalty-city"
+                  autoComplete="address-level2"
+                  value={profile.City}
+                  maxLength={NAME_MAX}
+                  onChange={(e) => updateProfile("City", e.target.value)}
+                  placeholder="City"
+                  className="be-loyalty-input"
+                />
+                {fieldError("City")}
+              </div>
+            </div>
+            <label className="be-loyalty-checkbox">
+              <input
+                type="checkbox"
+                checked={profileAgree}
+                onChange={(e) => {
+                  setProfileAgree(e.target.checked);
+                  if (error) setError("");
+                }}
+              />
+              <span>{agreementText}</span>
+            </label>
+            <button type="submit" className="be-loyalty-submit-btn" disabled={busy}>
+              {busy ? "Saving..." : "Join & Unlock Rate"}
+            </button>
+          </form>
+        )}
+
+        {!busy && (
           <div className="be-loyalty-footer">
             <button
               type="button"

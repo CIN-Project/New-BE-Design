@@ -29,6 +29,11 @@ export const defaultConfig = {
   // When false, member rates ("Member …" rate plans) are hidden: no member rate row, no "Unlock
   // Member Rate" button, and room "from" prices use the standard rates only.
   enableMemberRates: true,
+  // Links for the member login's "I agree to the Terms & Conditions and Privacy Policy" text (the
+  // agreement is required before an OTP is sent and before a new member's profile is saved). Empty
+  // shows the text without links.
+  termsUrl: "",
+  privacyUrl: "",
   // When false, the "Book Now & Pay Later" / "Pay Later" buttons are hidden and Pay Now is the only
   // way to book. Also a function, as enablePayNow. If both come out false, Pay Later stays on.
   enablePayLater: true,
