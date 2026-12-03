@@ -282,7 +282,7 @@ export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStand
 
         <div className="be-loyalty-header">
           <div className="be-loyalty-sparkle">✦</div>
-          <h3>{step === "profile" ? "Complete Your Profile" : "Loyalty Club"}</h3>
+          <h3>{step === "profile" ? "Complete Your Profile" : config.loyaltyTitle || "Loyalty Club"}</h3>
           <p className="be-loyalty-subtitle">
             {step === "profile"
               ? "You're new to our loyalty programme. Complete your profile to join and unlock member rates."
@@ -311,16 +311,27 @@ export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStand
 
         {step !== "profile" && (
           <div className="be-loyalty-benefits">
-            <div className="be-loyalty-benefit-item">
-              <span className="be-loyalty-benefit-icon">✓</span>
-              <span>
-                Instant <strong>member discount</strong> on this booking
-              </span>
-            </div>
-            <div className="be-loyalty-benefit-item">
-              <span className="be-loyalty-benefit-icon">✓</span>
-              <span>Early check-in &amp; welcome amenities</span>
-            </div>
+            {Array.isArray(config.loyaltyBenefits) ? (
+              config.loyaltyBenefits.map((benefit) => (
+                <div key={benefit} className="be-loyalty-benefit-item">
+                  <span className="be-loyalty-benefit-icon">✓</span>
+                  <span>{benefit}</span>
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="be-loyalty-benefit-item">
+                  <span className="be-loyalty-benefit-icon">✓</span>
+                  <span>
+                    Instant <strong>member discount</strong> on this booking
+                  </span>
+                </div>
+                <div className="be-loyalty-benefit-item">
+                  <span className="be-loyalty-benefit-icon">✓</span>
+                  <span>Early check-in &amp; welcome amenities</span>
+                </div>
+              </>
+            )}
           </div>
         )}
 

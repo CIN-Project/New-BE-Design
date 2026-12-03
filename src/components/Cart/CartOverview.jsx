@@ -102,6 +102,7 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     addonList,
     addonsDrawerRequest,
     setAddonsDrawerRequest,
+    selectedEarlyCheckinSlot,
   } = useCartContext();
   // Phone add-ons drawer (config.mobileAddOnsDrawer): an "Add-ons … Modify" row reopens it.
   const showAddonsRow = !!config.enableAddOns && !!config.mobileAddOnsDrawer && addonList?.length > 0;
@@ -169,6 +170,7 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     taxesAndFeesTotal,
     taxByName,
     addonAmount,
+    earlyCheckinAmount,
     grandTotal,
     perNightBreakdown,
     totalSavings,
@@ -178,6 +180,7 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     selectedEndDate,
     addonAmountTotal,
     addonTaxTotal,
+    earlyCheckinCharge: selectedEarlyCheckinSlot?.amount,
   });
 
   const addonCount = (selectedAddOns || []).length;
@@ -591,6 +594,19 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                 </div>
               )}
             </>
+          ) : null}
+
+          {/* Early Check-in: a flat, untaxed delta (config.enableEarlyCheckin) — its own row, same
+              as Stay Add-ons, rather than folded into Base Stay Cost or Taxes & Fees. */}
+          {earlyCheckinAmount > 0 ? (
+            <div className="cart-accordion-row">
+              <span className="cart-accordion-label">
+                Early Check-in ({selectedEarlyCheckinSlot?.time})
+              </span>
+              <span className="cart-accordion-value">
+                {formatCurrency(earlyCheckinAmount)}
+              </span>
+            </div>
           ) : null}
 
           <div

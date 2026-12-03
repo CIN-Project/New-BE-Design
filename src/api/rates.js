@@ -209,3 +209,16 @@ export function fetchBookingStatus(config, bookingRef) {
     `/cmsapi/booking/FetchBooking/${bookingRef}`,
   );
 }
+
+/**
+ * Early check-in slots + hourly rate for a hotel, by its STAAH property id.
+ * Callers treat any error, or an empty/missing slot list, as "feature off
+ * for this hotel" and fall back to the current flow unchanged.
+ */
+export function getEarlyCheckinOptions(config, staahPropertyId) {
+  return cmsGet(
+    config,
+    "cmsBaseUrl",
+    `/api/GetEarlyCheckingByStaahId/${staahPropertyId}`,
+  );
+}

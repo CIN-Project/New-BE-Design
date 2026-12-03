@@ -650,7 +650,7 @@ export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, e
   return { baseTotal, taxTotal, taxByName, nights };
 }
 
-export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEndDate, addonAmountTotal, addonTaxTotal }) {
+export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEndDate, addonAmountTotal, addonTaxTotal, earlyCheckinCharge }) {
   const nights = nightsBetween(selectedStartDate, selectedEndDate);
   const rooms = (selectedRoom || []).filter((r) => r?.roomId);
 
@@ -699,9 +699,12 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
 
   const roomBaseCost = roomBreakdowns.reduce((sum, rb) => sum + rb.baseTotal, 0);
   const addonAmount = addonAmountTotal || 0;
+  // Flat per-booking delta (hourly rate × hours), not taxed or split per
+  // room/night — same untaxed-at-this-point shape as addonAmount.
+  const earlyCheckinAmount = earlyCheckinCharge || 0;
   const gstTotal = roomTaxTotal + (addonTaxTotal || 0);
   const taxesAndFeesTotal = gstTotal + extraChargeTotal;
-  const grandTotal = roomBaseCost + gstTotal + extraChargeTotal + addonAmount;
+  const grandTotal = roomBaseCost + gstTotal + extraChargeTotal + addonAmount + earlyCheckinAmount;
   const gstPercent = roomBaseCost > 0 ? Math.round((roomTaxTotal / roomBaseCost) * 100) : 0;
 
   const allDateKeys = Array.from(
@@ -754,6 +757,7 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
     totalSavings,
     addonAmount,
     addonTax: addonTaxTotal || 0,
+    earlyCheckinAmount,
     gstTotal,
     // Real tax lines by STAAH's own Name (or the extra-child GST-slab
     // formula's name, "GST"), summed across every room/night — e.g.

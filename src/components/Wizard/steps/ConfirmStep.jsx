@@ -1104,6 +1104,14 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
           <span className="be-voucher-label">Curated Add-ons</span>
           <p className="be-voucher-value">{addonsText || "None"}</p>
         </div>
+        {bookingData?.earlyCheckin?.slot && (
+          <div className="be-voucher-field">
+            <span className="be-voucher-label">Early Check-in</span>
+            <p className="be-voucher-value">
+              {bookingData.earlyCheckin.slot} ({formatCurrency(bookingData.earlyCheckin.charge)})
+            </p>
+          </div>
+        )}
         <div className="be-voucher-field">
           <span className="be-voucher-label">Contact Coordinates</span>
           <p className="be-voucher-value">{guestPhone || "—"}</p>
