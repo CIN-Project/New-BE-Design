@@ -74,10 +74,17 @@ export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStand
   const config = useConfig();
   const { requestOtp, loginWithOtp, saveProfileAndRefresh, logout } = useBookingEngineAuth();
   const otpLength = config.otpLength ?? 6;
+  // config.loyaltyLoginMethods: which identities the guest can log in with ("mobile", "email").
+  // With only one, the Mobile / Email tabs are hidden and that one is used.
+  const methods = (Array.isArray(config.loyaltyLoginMethods) ? config.loyaltyLoginMethods : ["mobile", "email"]).filter(
+    (m) => m === "mobile" || m === "email",
+  );
+  const loginMethods = methods.length ? methods : ["mobile", "email"];
+  const defaultMethod = loginMethods[0];
 
   // step: "identity" → "otp" → "profile" (new members only)
   const [step, setStep] = useState("identity");
-  const [otpMethod, setOtpMethod] = useState("mobile");
+  const [otpMethod, setOtpMethod] = useState(defaultMethod);
   const [identity, setIdentity] = useState("");
   const [agree, setAgree] = useState(false);
   const [otpValue, setOtpValue] = useState("");
@@ -91,7 +98,7 @@ export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStand
 
   const reset = () => {
     setStep("identity");
-    setOtpMethod("mobile");
+    setOtpMethod(defaultMethod);
     setIdentity("");
     setAgree(false);
     setOtpValue("");
@@ -290,7 +297,7 @@ export function LoyaltyUnlockModal({ isOpen, onClose, onUnlocked, onDeclineStand
           </p>
         </div>
 
-        {step === "identity" && (
+        {step === "identity" && loginMethods.length > 1 && (
           <div className="be-loyalty-tabs">
             <button
               type="button"

@@ -148,6 +148,7 @@ export function GuestDetailsForm({ onComplete }) {
   } = search;
   const { user } = useBookingEngineAuth();
   const [isDayUseTimePickerOpen, setIsDayUseTimePickerOpen] = useState(false);
+  const [wantsEarlyCheckin, setWantsEarlyCheckin] = useState(false);
 
   useEffect(() => {
     if (!isDayUse) setIsDayUseTimePickerOpen(false);
@@ -163,6 +164,7 @@ export function GuestDetailsForm({ onComplete }) {
     if (earlyCheckinPropertyId != null) {
       setEarlyCheckinOptions([]);
       setSelectedEarlyCheckinSlot(null);
+      setWantsEarlyCheckin(false);
     }
     setEarlyCheckinPropertyId(selectedPropertyId);
 
@@ -1412,22 +1414,35 @@ export function GuestDetailsForm({ onComplete }) {
           )}
 
           {earlyCheckinEnabled && earlyCheckinOptions.length > 0 && (
-            <div className="be-detail-form-group be-full-width">
-              <label>Early Check-in (optional)</label>
-              <select
-                value={selectedEarlyCheckinSlot?.time || ""}
-                onChange={(e) => {
-                  const slot = earlyCheckinOptions.find((o) => o.time === e.target.value) || null;
-                  setSelectedEarlyCheckinSlot(slot);
-                }}
-              >
-                <option value="">No early check-in</option>
-                {earlyCheckinOptions.map((opt) => (
-                  <option key={opt.time} value={opt.time}>
-                    {opt.time} ({formatCurrency(opt.amount)})
-                  </option>
-                ))}
-              </select>
+            <div className="be-detail-form-group be-full-width be-early-checkin-group">
+              <label className="be-early-checkin-toggle">
+                <input
+                  type="checkbox"
+                  checked={wantsEarlyCheckin}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setWantsEarlyCheckin(checked);
+                    if (!checked) setSelectedEarlyCheckinSlot(null);
+                  }}
+                />
+                Do you want an early check-in? (additional charge applies)
+              </label>
+              {wantsEarlyCheckin && (
+                <select
+                  value={selectedEarlyCheckinSlot?.time || ""}
+                  onChange={(e) => {
+                    const slot = earlyCheckinOptions.find((o) => o.time === e.target.value) || null;
+                    setSelectedEarlyCheckinSlot(slot);
+                  }}
+                >
+                  <option value="">Select a check-in time</option>
+                  {earlyCheckinOptions.map((opt) => (
+                    <option key={opt.time} value={opt.time}>
+                      {opt.time} ({formatCurrency(opt.amount)})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 

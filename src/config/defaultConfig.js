@@ -39,6 +39,9 @@ export const defaultConfig = {
   // Benefit lines shown in the member login modal, e.g. ["Instant member discount on this booking"].
   // null keeps the built-in two (member discount; early check-in & welcome amenities).
   loyaltyBenefits: null,
+  // Ways a guest can log in to the member modal: ["mobile", "email"] (default, tabs shown), or just
+  // ["email"] / ["mobile"] (no tabs). The first one is selected by default.
+  loyaltyLoginMethods: ["mobile", "email"],
   // When false, the "Book Now & Pay Later" / "Pay Later" buttons are hidden and Pay Now is the only
   // way to book. Also a function, as enablePayNow. If both come out false, Pay Later stays on.
   enablePayLater: true,
