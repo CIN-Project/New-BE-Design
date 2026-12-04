@@ -83,6 +83,24 @@ function BoltIcon() {
   );
 }
 
+function ClockIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="var(--be-color-primary, #846836)"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+  );
+}
+
 const errorStyle = {
   color: "#ea4335",
   fontSize: "0.72rem",
@@ -1427,35 +1445,51 @@ export function GuestDetailsForm({ onComplete }) {
           )}
 
           {earlyCheckinEnabled && earlyCheckinOptions.length > 0 && (
-            <div className="be-detail-form-group be-full-width be-early-checkin-group">
-              <label className="be-early-checkin-toggle">
-                <input
-                  type="checkbox"
-                  checked={wantsEarlyCheckin}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setWantsEarlyCheckin(checked);
-                    if (!checked) setSelectedEarlyCheckinSlot(null);
-                  }}
-                />
-                Do you want an early check-in? (additional charge applies)
-              </label>
-              {wantsEarlyCheckin && (
-                <select
-                  value={selectedEarlyCheckinSlot?.time || ""}
-                  onChange={(e) => {
-                    const slot = earlyCheckinOptions.find((o) => o.time === e.target.value) || null;
-                    setSelectedEarlyCheckinSlot(slot);
-                  }}
-                >
-                  <option value="">Select a check-in time</option>
-                  {earlyCheckinOptions.map((opt) => (
-                    <option key={opt.time} value={opt.time}>
-                      {opt.time} ({formatCurrency(opt.amount)})
-                    </option>
-                  ))}
-                </select>
-              )}
+            <div className="be-detail-form-group be-full-width">
+              <div className="be-early-checkin-card">
+                <div className="be-early-checkin-card-main">
+                  <span className="be-early-checkin-icon">
+                    <ClockIcon />
+                  </span>
+                  <div className="be-early-checkin-copy">
+                    <span className="be-early-checkin-title">Want to check in early?</span>
+                    <span className="be-early-checkin-subtitle">
+                      Pick a guaranteed early arrival time for a small additional charge.
+                    </span>
+                  </div>
+                  <label className="be-early-checkin-switch">
+                    <input
+                      type="checkbox"
+                      checked={wantsEarlyCheckin}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setWantsEarlyCheckin(checked);
+                        if (!checked) setSelectedEarlyCheckinSlot(null);
+                      }}
+                    />
+                    <span className="be-early-checkin-switch-track">
+                      <span className="be-early-checkin-switch-thumb" />
+                    </span>
+                  </label>
+                </div>
+                {wantsEarlyCheckin && (
+                  <select
+                    className="be-early-checkin-select"
+                    value={selectedEarlyCheckinSlot?.time || ""}
+                    onChange={(e) => {
+                      const slot = earlyCheckinOptions.find((o) => o.time === e.target.value) || null;
+                      setSelectedEarlyCheckinSlot(slot);
+                    }}
+                  >
+                    <option value="">Select a check-in time</option>
+                    {earlyCheckinOptions.map((opt) => (
+                      <option key={opt.time} value={opt.time}>
+                        {opt.time} ({formatCurrency(opt.amount)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
           )}
 
