@@ -54,7 +54,6 @@ export function DestinationField({
   // package, which don't send this flag) stays visible regardless of the
   // toggle, same as before this filter existed. See properties.js's
   // mapCityWithPropertyResponse doc comment.
-  console.log("Prem properties",properties)
   const visibleProperties = isDayUse
     ? properties.filter((p) => p.isDayUse !== false)
     : properties;

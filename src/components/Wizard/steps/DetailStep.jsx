@@ -791,12 +791,10 @@ export function GuestDetailsForm({ onComplete }) {
           last_name: formData.lastName || "",
           price: dateRange.map((date, dateIndex) => {
             
-            console.log("Prem dateRange",date,nightByDateKey,nightlyBreakdown)
             const nightEntry = nightByDateKey.get(date);
             const dateAmountAfterTax = nightEntry
               ? nightEntry.amount + nightEntry.totalTaxes
               : Number(room?.roomRateWithTax) || 0;
-              console.log("Prem dateAmountAfterTax",dateAmountAfterTax,nightEntry,room?.roomRateWithTax)
             
               roomWiseTotal += dateAmountAfterTax + (extraChild > 0
                     ? extraChild * Math.round(room?.childRate || 0) : 0);

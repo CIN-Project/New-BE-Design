@@ -362,9 +362,6 @@ export function mergeRoomContentWithRates(contentProperty, inventoryRooms, selec
   if (!contentProperty || !Array.isArray(inventoryRooms) || inventoryRooms.length === 0) {
     return { property: null, uniqueRatePlans: [] };
   }
-  console.log("Prem inventoryRooms",inventoryRooms);
-  console.log("Prem contentProperty",contentProperty);
-  console.log("Prem selectedRoom",selectedRoom);
 
   const dayRateMapping = contentProperty?.Mapping;
 
@@ -376,22 +373,15 @@ export function mergeRoomContentWithRates(contentProperty, inventoryRooms, selec
         const updatedOBP = [];
 
         for (const sel of selectedRoom || []) {
-          console.log("Prem sel.roomId === room.RoomId",sel.roomId === room.RoomId)
           if (sel.roomId === room.RoomId) continue;
 
           const mapping = dayRateMapping?.find((m) => m?.RateId === plan?.RateId);
-          console.log("Prem mapping",mapping);
           const adults = sel.adults || 0;
           const children = sel.children || 0;
           const applicableAdult = mapping?.ApplicableAdult || 0;
           const applicableChild = mapping?.ApplicableChild || 0;
           const applicableGuest = mapping?.ApplicableGuest || 0;
           const maxAdult = mapping?.MaxAdult || 0;
-          console.log("Prem adults",adults);
-          console.log("Prem children",children);
-          console.log("Prem applicableAdult",applicableAdult);
-          console.log("Prem applicableChild",applicableChild);
-          console.log("Prem applicableGuest",applicableGuest);
 
           // Same chargeable-children rule as computeRoomSurcharge/
           // DetailStep.jsx (ported from Trevon's Filterbar.js ~507-511) —
@@ -439,14 +429,10 @@ export function mergeRoomContentWithRates(contentProperty, inventoryRooms, selec
 
           const baseRate = parseFloat(guestRate?.RateBeforeTax || 0);
           const perChildRate = parseFloat(rateValue?.ExtraChildRate?.RateBeforeTax || 0);
-          console.log("Prem baseRate",baseRate);
-          console.log("Prem perChildRate",perChildRate)
-          console.log("Prem guestRate",guestRate)
 
           const guestTaxTotal = Array.isArray(guestRate?.Tax)
             ? guestRate.Tax.reduce((s, t) => s + parseFloat(t?.Amount || 0), 0)
             : 0;
-            console.log("Prem guestTaxTotal",guestTaxTotal)
           let extraChildTaxTotal = 0;
           if (extraChildren >= 1) {
             const price =
@@ -460,7 +446,6 @@ export function mergeRoomContentWithRates(contentProperty, inventoryRooms, selec
             perChildRate * extraChildren +
             (extraChildTaxTotal === 0 ? guestTaxTotal : 0) +
             extraChildTaxTotal;
-            console.log("Prem totalRate",totalRate)
 
           updatedOBP.push({
             ...rateValue.OBP,

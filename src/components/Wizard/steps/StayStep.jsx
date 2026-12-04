@@ -338,8 +338,6 @@ function classifyCancellation(text = "") {
 /** Standard (non-member) rate plans mapped to a room, mirroring the
  * RateData.filter(...).map(...) block in Filterbar.js (~5400-5456). */
 function getStandardRateEntries(property, room) {
-  console.log("Prem property",property)
-  console.log("Prem room",room)
   const rateData = property?.RateData || [];
   const mapping = property?.Mapping || [];
 
@@ -406,7 +404,6 @@ function getRoomMinRate(room, adults = 1) {
       minRate = rate;
     }
   });
-  console.log("Prem minRate",minRate)
   return minRate;
 }
 
@@ -1859,7 +1856,6 @@ export function StayStep({ onRoomsSelected }) {
       inventoryRoomsRef.current,
       guestSlotsOnly,
     );
-    console.log("Prem property",mergedProperty)
     const dayUseExcludedRoomIds = new Set();
     let property = mergedProperty;
     if (mergedProperty) {
@@ -1888,7 +1884,6 @@ export function StayStep({ onRoomsSelected }) {
 
     const EXCLUDED_ROOM_NAMES_EXACT = ["B2B", "b2b", "B2b", "b2B"];
     const activeSlotAdults = searchRooms?.[currentRoomIndex]?.adults ?? 1;
-    console.log("Prem property?.RoomData",property?.RoomData)
     const availableRooms = (property?.RoomData || [])
       .filter((room) => !dayUseExcludedRoomIds.has(String(room?.RoomId)))
       .filter(
@@ -2489,7 +2484,6 @@ export function StayStep({ onRoomsSelected }) {
               : "Select a destination and dates above to see available rooms."}
           </div>
         )}
-        {console.log("Prem rooms",rooms)}
 
       {!loading &&
         advancingToIndex === null &&
