@@ -1108,7 +1108,11 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
           <div className="be-voucher-field">
             <span className="be-voucher-label">Early Check-in</span>
             <p className="be-voucher-value">
-              {bookingData.earlyCheckin.slot} ({formatCurrency(bookingData.earlyCheckin.charge)})
+              {bookingData.earlyCheckin.slot} (
+              {bookingData.earlyCheckin.roomCount > 1
+                ? `${formatCurrency(bookingData.earlyCheckin.perRoomCharge)} × ${bookingData.earlyCheckin.roomCount} rooms = `
+                : ""}
+              {formatCurrency(bookingData.earlyCheckin.charge)})
             </p>
           </div>
         )}

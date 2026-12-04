@@ -714,6 +714,7 @@ export function GuestDetailsForm({ onComplete }) {
           room,
           nights || 1,
           surcharge.extraChildren || 0,
+          selectedEarlyCheckinSlot?.amount || 0,
         );
         const nightByDateKey = new Map(
           nightlyBreakdown.nights
@@ -955,7 +956,14 @@ export function GuestDetailsForm({ onComplete }) {
           selectedRoom: selectedRoomSummary,
           selectedAddonList: mappedAddons,
           earlyCheckin: selectedEarlyCheckinSlot
-            ? { slot: selectedEarlyCheckinSlot.time, charge: selectedEarlyCheckinSlot.amount }
+            ? {
+                slot: selectedEarlyCheckinSlot.time,
+                perRoomCharge: selectedEarlyCheckinSlot.amount,
+                roomCount: (selectedRoom || []).filter((r) => r?.roomId).length,
+                charge:
+                  selectedEarlyCheckinSlot.amount *
+                  (selectedRoom || []).filter((r) => r?.roomId).length,
+              }
             : null,
           selectedStartDate: formatIsoDate(selectedStartDate),
           selectedEndDate: isDayUse
@@ -1054,7 +1062,14 @@ export function GuestDetailsForm({ onComplete }) {
           selectedRoom: selectedRoomSummary,
           selectedAddonList: mappedAddons,
           earlyCheckin: selectedEarlyCheckinSlot
-            ? { slot: selectedEarlyCheckinSlot.time, charge: selectedEarlyCheckinSlot.amount }
+            ? {
+                slot: selectedEarlyCheckinSlot.time,
+                perRoomCharge: selectedEarlyCheckinSlot.amount,
+                roomCount: (selectedRoom || []).filter((r) => r?.roomId).length,
+                charge:
+                  selectedEarlyCheckinSlot.amount *
+                  (selectedRoom || []).filter((r) => r?.roomId).length,
+              }
             : null,
           // Restored by Wizard.jsx when the guest comes back to the cart.
           rawSelectedAddOns: selectedAddOns || [],

@@ -546,6 +546,26 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                   )}
                 </div>
               ) : null}
+              {/* Early check-in: added to each room's check-in-night rate (hence taxed as part of
+                  that room's rate, not a flat untaxed delta) — shown here per room, same as Extra
+                  Child Rate above, rather than as its own separately-added row (it's already inside
+                  Base Stay Cost's total above, not additional to it). */}
+              {earlyCheckinAmount > 0 ? (
+                <div className="cart-night-block">
+                  <div className="cart-night-header">
+                    <span>Early Check-in ({selectedEarlyCheckinSlot?.time})</span>
+                    <span>{formatCurrency(earlyCheckinAmount)}</span>
+                  </div>
+                  {(rooms || []).map((r, i) => (
+                    <div className="cart-night-line" key={r?.roomId ?? i}>
+                      <span>
+                        Room {i + 1}: {r?.roomName}
+                      </span>
+                      <span>{formatCurrency(selectedEarlyCheckinSlot?.amount || 0)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -594,19 +614,6 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                 </div>
               )}
             </>
-          ) : null}
-
-          {/* Early Check-in: a flat, untaxed delta (config.enableEarlyCheckin) — its own row, same
-              as Stay Add-ons, rather than folded into Base Stay Cost or Taxes & Fees. */}
-          {earlyCheckinAmount > 0 ? (
-            <div className="cart-accordion-row">
-              <span className="cart-accordion-label">
-                Early Check-in ({selectedEarlyCheckinSlot?.time})
-              </span>
-              <span className="cart-accordion-value">
-                {formatCurrency(earlyCheckinAmount)}
-              </span>
-            </div>
           ) : null}
 
           <div

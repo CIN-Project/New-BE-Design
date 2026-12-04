@@ -561,27 +561,57 @@ function nightsBetween(startDate, endDate) {
  * ExtraChildRate.Tax's own NON-gst entries are preserved alongside it
  * rather than dropped, also matching Amritara's filter
  * (`!tax.Name.toLowerCase().includes("gst")`).
+ *
+ * `earlyCheckinCharge` (this ONE room's flat per-room amount for the chosen
+ * slot, not pre-multiplied by room count — the caller passes the same value
+ * for every room) is added to the check-in night only (the earliest dateKey,
+ * i.e. night 1 — not spread across the whole stay), with its own GST taxed
+ * at the same 5%/18% slab rule as the extra-child formula above, keyed under
+ * its own "Early Check-in GST" line so it's visible apart from the room's
+ * real STAAH tax lines. This folds the charge straight into baseTotal/
+ * taxTotal (hence into computeStayTotals' roomBaseCost/gstTotal) instead of
+ * being a separate untaxed delta — multiple rooms each get their own copy of
+ * this, which is how "per room" multiplication actually happens.
  */
-export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, extraChildren = 0) {
+// Same India hotel-GST slab rule as the extra-child formula below (5% under
+// ₹7,500/night, 18% at or above), applied to the night's price WITH the
+// early check-in charge included, same as that formula's own `price` check.
+function earlyCheckinTax(nightBaseAmount, charge) {
+  if (!(charge > 0)) return 0;
+  const price = nightBaseAmount + charge;
+  return price >= 7500 ? Math.round(charge * 0.18) : Math.round(charge * 0.05);
+}
+
+export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, extraChildren = 0, earlyCheckinCharge = 0) {
   const dateEntries = Object.entries(selectedRoomEntry?.packageRateList || {});
 
   if (dateEntries.length === 0) {
     const amount = parseFloat(selectedRoomEntry?.packageRate) || 0;
     const afterTax = Number(selectedRoomEntry?.roomRateWithTax) || 0;
     const tax = Math.max(0, afterTax - amount);
-    return {
-      baseTotal: amount * fallbackNights,
-      taxTotal: tax * fallbackNights,
-      taxByName: tax > 0 ? { GST: tax * fallbackNights } : {},
-      nights: Array.from({ length: fallbackNights }, () => ({
-        dateKey: null,
-        date: null,
-        amount,
-        tax,
-        totalTaxes: tax,
-        taxLines: tax > 0 ? [{ name: "GST", amount: tax }] : [],
-      })),
-    };
+    const nights = Array.from({ length: fallbackNights }, () => ({
+      dateKey: null,
+      date: null,
+      amount,
+      tax,
+      totalTaxes: tax,
+      taxLines: tax > 0 ? [{ name: "GST", amount: tax }] : [],
+    }));
+    let baseTotal = amount * fallbackNights;
+    let taxTotal = tax * fallbackNights;
+    const taxByName = tax > 0 ? { GST: tax * fallbackNights } : {};
+    if (earlyCheckinCharge > 0 && nights.length > 0) {
+      const ekTax = earlyCheckinTax(amount, earlyCheckinCharge);
+      const checkinNight = nights[0];
+      checkinNight.amount += earlyCheckinCharge;
+      checkinNight.tax += ekTax;
+      checkinNight.totalTaxes += ekTax;
+      checkinNight.taxLines = [...checkinNight.taxLines, { name: "Early Check-in GST", amount: ekTax }];
+      baseTotal += earlyCheckinCharge;
+      taxTotal += ekTax;
+      taxByName["Early Check-in GST"] = (taxByName["Early Check-in GST"] || 0) + ekTax;
+    }
+    return { baseTotal, taxTotal, taxByName, nights };
   }
 
   let baseTotal = 0;
@@ -632,6 +662,18 @@ export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, e
     })
     .sort((a, b) => (a.dateKey < b.dateKey ? -1 : a.dateKey > b.dateKey ? 1 : 0));
 
+  if (earlyCheckinCharge > 0 && nights.length > 0) {
+    const checkinNight = nights[0]; // earliest dateKey after the sort above
+    const ekTax = earlyCheckinTax(checkinNight.amount, earlyCheckinCharge);
+    checkinNight.amount += earlyCheckinCharge;
+    checkinNight.tax += ekTax;
+    checkinNight.totalTaxes += ekTax;
+    checkinNight.taxLines = [...checkinNight.taxLines, { name: "Early Check-in GST", amount: ekTax }];
+    baseTotal += earlyCheckinCharge;
+    taxTotal += ekTax;
+    taxByName["Early Check-in GST"] = (taxByName["Early Check-in GST"] || 0) + ekTax;
+  }
+
   return { baseTotal, taxTotal, taxByName, nights };
 }
 
@@ -644,9 +686,13 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
   // function's own doc comment for why these must share one value instead
   // of each re-deriving it independently.
   const roomSurchargesByRoom = rooms.map((r) => computeRoomSurcharge(r));
+  // Same per-room charge handed to every room's own breakdown — each room
+  // gets its own check-in-night addition, which is how the early check-in
+  // charge ends up multiplied by room count (see getRoomNightlyBreakdown's
+  // own doc comment).
   const roomBreakdowns = rooms.map((r, i) => ({
     room: r,
-    ...getRoomNightlyBreakdown(r, nights, roomSurchargesByRoom[i].extraChildren),
+    ...getRoomNightlyBreakdown(r, nights, roomSurchargesByRoom[i].extraChildren, earlyCheckinCharge || 0),
   }));
 
   const totalSavings = rooms.reduce((sum, r) => sum + (parseFloat(r?.savings) || 0), 0);
@@ -684,12 +730,15 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
 
   const roomBaseCost = roomBreakdowns.reduce((sum, rb) => sum + rb.baseTotal, 0);
   const addonAmount = addonAmountTotal || 0;
-  // Flat per-booking delta (hourly rate × hours), not taxed or split per
-  // room/night — same untaxed-at-this-point shape as addonAmount.
-  const earlyCheckinAmount = earlyCheckinCharge || 0;
+  // Per-room charge × room count, for display only (e.g. "Early Check-in (2
+  // rooms)" in the cart/voucher) — the actual charge and its GST are already
+  // folded into roomBaseCost/roomTaxTotal above (each room's own
+  // getRoomNightlyBreakdown call added it), so it must NOT be added again
+  // into grandTotal below.
+  const earlyCheckinAmount = (earlyCheckinCharge || 0) * rooms.length;
   const gstTotal = roomTaxTotal + (addonTaxTotal || 0);
   const taxesAndFeesTotal = gstTotal + extraChargeTotal;
-  const grandTotal = roomBaseCost + gstTotal + extraChargeTotal + addonAmount + earlyCheckinAmount;
+  const grandTotal = roomBaseCost + gstTotal + extraChargeTotal + addonAmount;
   const gstPercent = roomBaseCost > 0 ? Math.round((roomTaxTotal / roomBaseCost) * 100) : 0;
 
   const allDateKeys = Array.from(
