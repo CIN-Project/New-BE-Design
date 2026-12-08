@@ -134,8 +134,16 @@ export function AddOnsStep() {
     setAddonTaxTotal,
     addonsDrawerRequest,
   } = useCartContext();
-  const { selectedPropertyId, selectedStartDate, selectedEndDate, searchRooms } = useSearchContext();
+  const { selectedPropertyId, selectedPropertyName, selectedStartDate, selectedEndDate, searchRooms } =
+    useSearchContext();
   const { selectedRoom } = useStayContext();
+  // config.hideAddOnsUI: add-ons still load/price/tax/send as normal (below), only the visible
+  // carousel/drawer is suppressed — e.g. a hotel that selects an add-on's quantity programmatically
+  // (enableEarlyCheckin) instead of letting the guest pick add-ons themselves.
+  const hideAddOnsUI =
+    (typeof config?.hideAddOnsUI === "function"
+      ? config.hideAddOnsUI({ propertyId: selectedPropertyId, propertyName: selectedPropertyName })
+      : config?.hideAddOnsUI) === true;
 
   const [isLoading, setIsLoading] = useState(false);
   const [activeRoom, setActiveRoom] = useState(0);
@@ -301,6 +309,8 @@ export function AddOnsStep() {
     const cardWidth = card ? card.clientWidth : 260;
     el.scrollBy({ left: direction * (cardWidth + 14), behavior: "smooth" });
   };
+
+  if (hideAddOnsUI) return null;
 
   if (!isLoading && (!addonList || addonList.length === 0)) {
     return null;

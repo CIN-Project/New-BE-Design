@@ -22,6 +22,19 @@ export const defaultConfig = {
   // the right when the guest details step loads, with Skip / Continue, instead of the carousel under
   // the form; the cart's summary gets an "Add-ons … Modify" row that opens the drawer again.
   mobileAddOnsDrawer: false,
+  // When true (with enableAddOns), the add-ons carousel/drawer UI never renders, but add-ons still
+  // load and still price/tax/send as normal — for hotels that select an add-on's quantity
+  // programmatically (see enableEarlyCheckin) instead of letting the guest pick add-ons themselves.
+  // Also a function ({ propertyId, propertyName }) => boolean, as enablePayNow.
+  hideAddOnsUI: false,
+  // When true (requires enableAddOns), the guest details step offers an early check-in time-slot
+  // picker (fetched per hotel from GetEarlyCheckingByStaahId). Picking a slot doesn't price/tax
+  // anything itself — it selects the hotel's own STAAH add-on whose name contains "early check"
+  // (case-insensitive) with quantity = hours earlier than the standard check-in time, so the
+  // existing add-on pricing/tax/payload/voucher machinery does the rest unchanged. If the hotel's
+  // API returns no slots, or none of its add-ons match "early check", the picker doesn't render and
+  // nothing changes. Also a function ({ propertyId, propertyName }) => boolean, as enablePayNow.
+  enableEarlyCheckin: false,
   // When false, the "Pay & Confirm Booking" / "Confirm & Pay" buttons are hidden and Pay Later is the
   // only (primary-styled) way to book. Also a function ({ propertyId, propertyName }) => boolean to
   // decide per hotel (see utils/paymentOptions.js).

@@ -16,6 +16,10 @@ const initialState = {
   selectedTaxList: [],
   addOnsresponse: null,
   addonTaxTotal: 0,
+  earlyCheckinOptions: [],
+  // Hotel the loaded earlyCheckinOptions belongs to (refetched when the guest picks another).
+  earlyCheckinPropertyId: null,
+  selectedEarlyCheckinSlot: null,
   promoCodeContext: null,
   promoCodeCustomerContext: null,
   promoCodeDiscountMultiplier: 1.0,

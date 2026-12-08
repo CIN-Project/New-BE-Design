@@ -15,12 +15,14 @@ import {
   postUserEnrollment,
 } from "../../../api/payment.js";
 import { computeStayTotals, getRoomNightlyBreakdown } from "../../../utils/ratePricing.js";
-import { addonSummary, roomNightAddons } from "../../../utils/addonPricing.js";
+import { addonSummary, addonDisplayPrice, roomNightAddons } from "../../../utils/addonPricing.js";
 import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.js";
 import { formatIsoDate } from "../../../utils/date.js";
 import { postBookingWidged } from "../../../api/tracking.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
+import { getEarlyCheckinOptions } from "../../../api/rates.js";
+import { normalizeEarlyCheckinOptions } from "../../../utils/earlyCheckin.js";
 import "./DetailStep.css";
 
 const TITLE_OPTIONS = ["Mr", "Mrs", "Ms", "Dr"];
@@ -77,6 +79,24 @@ function BoltIcon() {
   );
 }
 
+function ClockIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="var(--be-color-primary, #846836)"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+  );
+}
+
 const errorStyle = {
   color: "#ea4335",
   fontSize: "0.72rem",
@@ -94,8 +114,16 @@ export function GuestDetailsForm({ onComplete }) {
     userDetails,
     updateUserDetails,
     selectedAddOns,
+    setSelectedAddOns,
+    addonList,
     addonAmountTotal,
     addonTaxTotal,
+    earlyCheckinOptions,
+    earlyCheckinPropertyId,
+    selectedEarlyCheckinSlot,
+    setEarlyCheckinOptions,
+    setEarlyCheckinPropertyId,
+    setSelectedEarlyCheckinSlot,
     promoCodeContext,
   } = useCartContext();
   const stay = useStayContext();
@@ -106,6 +134,22 @@ export function GuestDetailsForm({ onComplete }) {
     propertyId: search.selectedPropertyId,
     propertyName: search.selectedPropertyName,
   });
+  // Early check-in slots for the selected hotel (config.enableEarlyCheckin), same per-hotel
+  // boolean-or-function shape as enablePayNow. Requires enableAddOns — the chosen slot is carried as
+  // an add-on quantity (see the addon-matching effect below), not priced separately.
+  const earlyCheckinEnabled =
+    !!config?.enableAddOns &&
+    (typeof config?.enableEarlyCheckin === "function"
+      ? config.enableEarlyCheckin({
+          propertyId: search.selectedPropertyId,
+          propertyName: search.selectedPropertyName,
+        })
+      : config?.enableEarlyCheckin) === true;
+  // The hotel's own STAAH add-on standing in for early check-in, matched by name (not a fixed
+  // AddonId, since every hotel's STAAH add-ons are configured independently) — whichever one the
+  // hotel named with "early check" in it, case-insensitive. No match = feature effectively off for
+  // this hotel even if the API has slots, same "no data -> current flow unaffected" rule.
+  const earlyCheckinAddon = (addonList || []).find((a) => /early check/i.test(a?.AddonName || ""));
   const {
     selectedPropertyId,
     selectedCityId,
@@ -127,10 +171,60 @@ export function GuestDetailsForm({ onComplete }) {
   } = search;
   const { user } = useBookingEngineAuth();
   const [isDayUseTimePickerOpen, setIsDayUseTimePickerOpen] = useState(false);
+  const [wantsEarlyCheckin, setWantsEarlyCheckin] = useState(false);
 
   useEffect(() => {
     if (!isDayUse) setIsDayUseTimePickerOpen(false);
   }, [isDayUse]);
+
+  // Load the hotel's early check-in slots, same per-hotel fetch-once pattern as AddOnsStep's add-ons
+  // (refetched when the guest picks another hotel). Any error, or a hotel with no slots configured,
+  // leaves the list empty — the picker below then just doesn't render and the rest of the flow (and
+  // the total) is unaffected.
+  useEffect(() => {
+    if (!earlyCheckinEnabled || !selectedPropertyId) return;
+    if (earlyCheckinPropertyId === selectedPropertyId) return;
+    if (earlyCheckinPropertyId != null) {
+      setEarlyCheckinOptions([]);
+      setSelectedEarlyCheckinSlot(null);
+      setWantsEarlyCheckin(false);
+    }
+    setEarlyCheckinPropertyId(selectedPropertyId);
+
+    let cancelled = false;
+    getEarlyCheckinOptions(config, selectedPropertyId)
+      .then((data) => {
+        if (cancelled) return;
+        const { options } = normalizeEarlyCheckinOptions(data);
+        setEarlyCheckinOptions(options);
+      })
+      .catch((err) => {
+        console.error("[booking-engine-new] Failed to load early check-in options", err);
+        if (!cancelled) setEarlyCheckinOptions([]);
+        setEarlyCheckinPropertyId(null); // try again next time
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [earlyCheckinEnabled, selectedPropertyId]);
+
+  // Translate the chosen early check-in slot into a selection of the hotel's own "early check-in"
+  // STAAH add-on, instead of pricing/taxing it separately — quantity is hours earlier than standard
+  // check-in (from the slot itself), so the existing add-on pricing/tax/payload/voucher machinery
+  // (addonPricing.js, mappedAddons/roomNightAddons below) does everything else unchanged. Replaces
+  // only this one add-on entry (by AddonId) each time, leaving any other add-on untouched.
+  useEffect(() => {
+    if (!earlyCheckinEnabled || !earlyCheckinAddon) return;
+    setSelectedAddOns((prev) => {
+      const others = (prev || []).filter((a) => a?.AddonId !== earlyCheckinAddon.AddonId);
+      const hours = selectedEarlyCheckinSlot?.hours;
+      if (!(hours > 0)) return others;
+      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity: hours }];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot]);
 
   // 13 hourly slots, 10 AM through 10 PM — same range as Filterbar.js's
   // reference implementation.
@@ -1346,6 +1440,55 @@ export function GuestDetailsForm({ onComplete }) {
                 </span>
                 <span className="be-dayuse-time-caret">⌄</span>
               </button>
+            </div>
+          )}
+
+          {earlyCheckinEnabled && earlyCheckinOptions.length > 0 && earlyCheckinAddon && (
+            <div className="be-detail-form-group be-full-width">
+              <div className="be-early-checkin-card">
+                <div className="be-early-checkin-card-main">
+                  <span className="be-early-checkin-icon">
+                    <ClockIcon />
+                  </span>
+                  <div className="be-early-checkin-copy">
+                    <span className="be-early-checkin-title">Want to check in early?</span>
+                    <span className="be-early-checkin-subtitle">
+                      Pick a guaranteed early arrival time for a small additional charge.
+                    </span>
+                  </div>
+                  <label className="be-early-checkin-switch">
+                    <input
+                      type="checkbox"
+                      checked={wantsEarlyCheckin}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setWantsEarlyCheckin(checked);
+                        if (!checked) setSelectedEarlyCheckinSlot(null);
+                      }}
+                    />
+                    <span className="be-early-checkin-switch-track">
+                      <span className="be-early-checkin-switch-thumb" />
+                    </span>
+                  </label>
+                </div>
+                {wantsEarlyCheckin && (
+                  <select
+                    className="be-early-checkin-select"
+                    value={selectedEarlyCheckinSlot?.time || ""}
+                    onChange={(e) => {
+                      const slot = earlyCheckinOptions.find((o) => o.time === e.target.value) || null;
+                      setSelectedEarlyCheckinSlot(slot);
+                    }}
+                  >
+                    <option value="">Select a check-in time</option>
+                    {earlyCheckinOptions.map((opt) => (
+                      <option key={opt.time} value={opt.time}>
+                        {opt.time} ({formatCurrency(opt.hours * addonDisplayPrice(earlyCheckinAddon))})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
           )}
 
