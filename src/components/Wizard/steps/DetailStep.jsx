@@ -97,6 +97,10 @@ function ClockIcon() {
   );
 }
 
+function formatCurrency(value) {
+  return `₹${Math.round(value || 0).toLocaleString("en-IN")}`;
+}
+
 const errorStyle = {
   color: "#ea4335",
   fontSize: "0.72rem",
