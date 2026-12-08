@@ -15,7 +15,7 @@ import {
   postUserEnrollment,
 } from "../../../api/payment.js";
 import { computeStayTotals, getRoomNightlyBreakdown } from "../../../utils/ratePricing.js";
-import { addonSummary, addonDisplayPrice, roomNightAddons } from "../../../utils/addonPricing.js";
+import { addonSummary, roomNightAddons } from "../../../utils/addonPricing.js";
 import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.js";
 import { formatIsoDate } from "../../../utils/date.js";
 import { postBookingWidged } from "../../../api/tracking.js";
@@ -1487,7 +1487,7 @@ export function GuestDetailsForm({ onComplete }) {
                     <option value="">Select a check-in time</option>
                     {earlyCheckinOptions.map((opt) => (
                       <option key={opt.time} value={opt.time}>
-                        {opt.time} ({formatCurrency(opt.hours * addonDisplayPrice(earlyCheckinAddon))})
+                        {opt.time} ({formatCurrency(opt.amount)})
                       </option>
                     ))}
                   </select>
