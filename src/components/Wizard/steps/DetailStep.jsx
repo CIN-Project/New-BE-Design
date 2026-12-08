@@ -15,7 +15,7 @@ import {
   postUserEnrollment,
 } from "../../../api/payment.js";
 import { computeStayTotals, getRoomNightlyBreakdown } from "../../../utils/ratePricing.js";
-import { addonSummary, roomNightAddons } from "../../../utils/addonPricing.js";
+import { addonSummary, addonDisplayPrice, roomNightAddons } from "../../../utils/addonPricing.js";
 import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.js";
 import { formatIsoDate } from "../../../utils/date.js";
 import { postBookingWidged } from "../../../api/tracking.js";
@@ -215,17 +215,26 @@ export function GuestDetailsForm({ onComplete }) {
   }, [earlyCheckinEnabled, selectedPropertyId]);
 
   // Translate the chosen early check-in slot into a selection of the hotel's own "early check-in"
-  // STAAH add-on, instead of pricing/taxing it separately — quantity is hours earlier than standard
-  // check-in (from the slot itself), so the existing add-on pricing/tax/payload/voucher machinery
-  // (addonPricing.js, mappedAddons/roomNightAddons below) does everything else unchanged. Replaces
+  // STAAH add-on, instead of pricing/taxing it separately, so the existing add-on pricing/tax/payload/
+  // voucher machinery (addonPricing.js, mappedAddons/roomNightAddons below) does everything else
+  // unchanged. Quantity is back-solved from the slot's own quoted amount divided by the add-on's real
+  // per-unit price (not a raw "hours before standard check-in" count) — the early-checkin API doesn't
+  // reliably report the hotel's actual standard check-in time, but it does quote each slot's total
+  // price, and that price is just the add-on's unit price times how many units the hotel considers it.
+  // Falls back to the slot's own `hours` field only if the add-on has no price to divide by. Replaces
   // only this one add-on entry (by AddonId) each time, leaving any other add-on untouched.
   useEffect(() => {
     if (!earlyCheckinEnabled || !earlyCheckinAddon) return;
     setSelectedAddOns((prev) => {
       const others = (prev || []).filter((a) => a?.AddonId !== earlyCheckinAddon.AddonId);
-      const hours = selectedEarlyCheckinSlot?.hours;
-      if (!(hours > 0)) return others;
-      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity: hours }];
+      const unitPrice = addonDisplayPrice(earlyCheckinAddon) || 0;
+      const amount = selectedEarlyCheckinSlot?.amount;
+      const quantity =
+        unitPrice > 0 && amount > 0
+          ? Math.round(amount / unitPrice)
+          : selectedEarlyCheckinSlot?.hours;
+      if (!(quantity > 0)) return others;
+      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot]);
