@@ -18,6 +18,7 @@ import {
   validateGuestLimits,
   validateRoomInventorySelection,
   mergeRoomContentWithRates,
+  getRoomImages,
 } from "../../../utils/ratePricing.js";
 import { formatIsoDate } from "../../../utils/date.js";
 import { LoyaltyUnlockModal } from "../../Auth/LoyaltyUnlockModal.js";
@@ -265,8 +266,8 @@ function RoomDetailsModal({ room, onClose }) {
 
         {/* Only this scrolls, so the close button above stays in the corner. */}
         <div className="be-room-modal-scroll">
-        {room.Images?.length > 0 && (
-          <ImageSlider images={room.Images} className="be-room-modal-img" />
+        {getRoomImages(room).length > 0 && (
+          <ImageSlider images={getRoomImages(room)} className="be-room-modal-img" />
         )}
 
         <div className="be-room-modal-body">
@@ -952,7 +953,7 @@ function RoomRow({
     >
       <div className="be-room-row-top">
         <ImageSlider
-          images={room?.Images}
+          images={getRoomImages(room)}
           className="be-room-row-img"
           // Same as Read More: the photo opens the room details popup.
           onClick={onOpenDetails ? () => onOpenDetails(room) : undefined}

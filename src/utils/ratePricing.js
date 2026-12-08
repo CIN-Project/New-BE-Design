@@ -1,4 +1,17 @@
 
+// Room photos come from the rates API's ImageWithLabels ({ Label, Priority, Image, GalleryImage }),
+// in Priority order, using Image (the medium size). Rooms without labelled images fall back to Images.
+export function getRoomImages(room) {
+  const labelled = Array.isArray(room?.ImageWithLabels) ? room.ImageWithLabels : [];
+  const urls = labelled
+    .filter((item) => item && (item.Image || item.GalleryImage))
+    .slice()
+    .sort((a, b) => (Number(a.Priority) || 0) - (Number(b.Priority) || 0))
+    .map((item) => item.Image || item.GalleryImage);
+  if (urls.length > 0) return urls;
+  return Array.isArray(room?.Images) ? room.Images : [];
+}
+
 export function normalizeRateName(rateName = "") {
   return rateName.trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -181,7 +194,7 @@ export function buildRoomSelection(room, mapping, rate, adults, options = {}) {
     roomId: room?.RoomId,
     roomName: room?.RoomName,
     roomRate: room?.RackRate,
-    roomImage: room?.Images?.[0],
+    roomImage: getRoomImages(room)[0],
     maxGuest: room?.MaxGuest,
     maxAdult: room?.MaxAdult,
     maxChildren: room?.MaxChildren,
