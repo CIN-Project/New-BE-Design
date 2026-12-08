@@ -102,7 +102,6 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     addonList,
     addonsDrawerRequest,
     setAddonsDrawerRequest,
-    selectedEarlyCheckinSlot,
   } = useCartContext();
   // Phone add-ons drawer (config.mobileAddOnsDrawer): an "Add-ons … Modify" row reopens it.
   const showAddonsRow = !!config.enableAddOns && !!config.mobileAddOnsDrawer && addonList?.length > 0;
@@ -170,7 +169,6 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     taxesAndFeesTotal,
     taxByName,
     addonAmount,
-    earlyCheckinAmount,
     grandTotal,
     perNightBreakdown,
     totalSavings,
@@ -180,7 +178,6 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     selectedEndDate,
     addonAmountTotal,
     addonTaxTotal,
-    earlyCheckinCharge: selectedEarlyCheckinSlot?.amount,
   });
 
   const addonCount = (selectedAddOns || []).length;
@@ -544,26 +541,6 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                       </div>
                     ) : null,
                   )}
-                </div>
-              ) : null}
-              {/* Early check-in: added to each room's check-in-night rate (hence taxed as part of
-                  that room's rate, not a flat untaxed delta) — shown here per room, same as Extra
-                  Child Rate above, rather than as its own separately-added row (it's already inside
-                  Base Stay Cost's total above, not additional to it). */}
-              {earlyCheckinAmount > 0 ? (
-                <div className="cart-night-block">
-                  <div className="cart-night-header">
-                    <span>Early Check-in ({selectedEarlyCheckinSlot?.time})</span>
-                    <span>{formatCurrency(earlyCheckinAmount)}</span>
-                  </div>
-                  {(rooms || []).map((r, i) => (
-                    <div className="cart-night-line" key={r?.roomId ?? i}>
-                      <span>
-                        Room {i + 1}: {r?.roomName}
-                      </span>
-                      <span>{formatCurrency(selectedEarlyCheckinSlot?.amount || 0)}</span>
-                    </div>
-                  ))}
                 </div>
               ) : null}
             </div>

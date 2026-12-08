@@ -83,9 +83,4 @@ export const defaultConfig = {
   dropdownTopOffset: 0,
   properties: [],
   debug: false,
-  // When true, the guest details step offers an early check-in time-slot picker (fetched per hotel
-  // from GetEarlyCheckingByStaahId) that adds a flat hourly-rate delta to the total and is reflected
-  // on the voucher. Also a function ({ propertyId, propertyName }) => boolean, as enablePayNow. If the
-  // hotel's API returns no slots (or errors), the picker doesn't render and nothing changes.
-  enableEarlyCheckin: false,
 };

@@ -16,12 +16,6 @@ const initialState = {
   selectedTaxList: [],
   addOnsresponse: null,
   addonTaxTotal: 0,
-  // Early check-in (config.enableEarlyCheckin): the hotel's fetched slot list, the hotel it belongs
-  // to (refetched when the guest picks another, same pattern as addonPropertyId), and the guest's
-  // chosen slot ({ time, hours, amount }) or null.
-  earlyCheckinOptions: [],
-  earlyCheckinPropertyId: null,
-  selectedEarlyCheckinSlot: null,
   promoCodeContext: null,
   promoCodeCustomerContext: null,
   promoCodeDiscountMultiplier: 1.0,
