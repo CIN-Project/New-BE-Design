@@ -9,6 +9,7 @@ import { getRoomsRates, getInventory } from "../api/rates.js";
 import { mergeRoomContentWithRates, buildRoomSelection } from "../utils/ratePricing.js";
 import { formatIsoDate } from "../utils/date.js";
 import { decodeBase64 } from "../utils/base64.js";
+import { addPromoMemberRates, fetchPromoMemberInventory } from "../utils/promoMemberRates.js";
 
 /**
  * Re-prices every already-selected room slot whenever the guest changes
@@ -40,7 +41,7 @@ import { decodeBase64 } from "../utils/base64.js";
  */
 export function useRepriceSelectedRooms() {
   const config = useConfig();
-  const { selectedPropertyId, selectedStartDate, selectedEndDate, searchRooms } =
+  const { selectedPropertyId, selectedPropertyName, selectedStartDate, selectedEndDate, searchRooms } =
     useSearchContext();
   const { selectedRoom, setSelectedRoom, setIsRatesRefreshing, propertyInfantAge } =
     useStayContext();
@@ -135,7 +136,7 @@ export function useRepriceSelectedRooms() {
           roomId: "",
         }));
 
-        const [contentData, inventoryData] = await Promise.all([
+        const [contentData, inventoryData, promoMemberRooms] = await Promise.all([
           getRoomsRates(config, {
             propertyId: selectedPropertyId,
             checkInDate: checkInParam,
@@ -151,15 +152,23 @@ export function useRepriceSelectedRooms() {
             guId: crypto.randomUUID(),
             promoCodeContext,
           }),
+          // Same promo member plans as StayStep (config.memberPromoCode), so a member rate in the
+          // cart (virtual RateId) is repriced too.
+          fetchPromoMemberInventory(config, {
+            propertyId: selectedPropertyId,
+            propertyName: selectedPropertyName,
+            fromDate: checkInParam,
+            toDate: checkOutParam,
+            promoCodeContext,
+          }),
         ]);
         if (cancelled) return;
 
-        const contentProperty = Array.isArray(contentData?.PropertyList)
-          ? contentData.PropertyList[0]
-          : null;
-        const inventoryRooms = Array.isArray(inventoryData?.Product)
-          ? inventoryData.Product[0]?.Rooms || []
-          : [];
+        const { contentProperty, inventoryRooms } = addPromoMemberRates(
+          Array.isArray(contentData?.PropertyList) ? contentData.PropertyList[0] : null,
+          Array.isArray(inventoryData?.Product) ? inventoryData.Product[0]?.Rooms || [] : [],
+          promoMemberRooms,
+        );
 
         const { property: merged } = mergeRoomContentWithRates(
           contentProperty,

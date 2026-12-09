@@ -8,6 +8,7 @@ import { useStayContext } from "../../../context/StayContext.js";
 import { useCartContext } from "../../../context/CartContext.js";
 import { useBookingEngineAuth } from "../../../context/AuthContext.js";
 import { getRoomsRates, getInventory } from "../../../api/rates.js";
+import { addPromoMemberRates, fetchPromoMemberInventory } from "../../../utils/promoMemberRates.js";
 import { postBookingWidged } from "../../../api/tracking.js";
 import {
   normalizeRateName,
@@ -1335,6 +1336,7 @@ export function StayStep({ onRoomsSelected }) {
   const config = useConfig();
   const {
     selectedPropertyId,
+    selectedPropertyName,
     selectedCityId,
     selectedStartDate,
     selectedEndDate,
@@ -1732,7 +1734,7 @@ export function StayStep({ onRoomsSelected }) {
         apiUrl: `${config?.cmsRoomRatesBaseUrl || ""}/rates/GetRoomsRates?RequestType=bedata&PropertyId=${selectedPropertyId}&Product=yes&CheckInDate=${checkInParam}&CheckOutDate=${checkOutParam}&PromoCode=${promoCodeContext || ""}`,
       });
       try {
-        const [contentData, inventoryData] = await Promise.all([
+        const [contentData, inventoryData, promoMemberRooms] = await Promise.all([
           getRoomsRates(config, {
             propertyId: selectedPropertyId,
             checkInDate: checkInParam,
@@ -1749,12 +1751,24 @@ export function StayStep({ onRoomsSelected }) {
             guId: crypto.randomUUID(),
             promoCodeContext: promoCodeContext,
           }),
+          // config.memberPromoCode: the same prices under the hotel's hidden member promo code.
+          fetchPromoMemberInventory(config, {
+            propertyId: selectedPropertyId,
+            propertyName: selectedPropertyName,
+            fromDate: checkInParam,
+            toDate: checkOutParam,
+            promoCodeContext,
+          }),
         ]);
         if (cancelled) return;
 
-        const contentProperty = Array.isArray(contentData?.PropertyList)
-          ? contentData.PropertyList[0]
-          : null;
+        // Promo member rates (if any) become "Member …" plans next to the standard ones.
+        const withPromoMember = addPromoMemberRates(
+          Array.isArray(contentData?.PropertyList) ? contentData.PropertyList[0] : null,
+          Array.isArray(inventoryData?.Product) ? inventoryData.Product[0]?.Rooms || [] : [],
+          promoMemberRooms,
+        );
+        const contentProperty = withPromoMember.contentProperty;
         // config.enableMemberRates false: drop the "Member …" rate plans, so no member row,
         // "Unlock Member Rate" button or member "from" price is ever shown.
         contentPropertyRef.current =
@@ -1766,9 +1780,7 @@ export function StayStep({ onRoomsSelected }) {
                 ),
               }
             : contentProperty;
-        inventoryRoomsRef.current = Array.isArray(inventoryData?.Product)
-          ? inventoryData.Product[0]?.Rooms || []
-          : [];
+        inventoryRoomsRef.current = withPromoMember.inventoryRooms;
 
         applyMerge(true);
       } catch (err) {

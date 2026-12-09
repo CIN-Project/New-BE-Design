@@ -18,6 +18,7 @@ import { computeStayTotals, getRoomNightlyBreakdown } from "../../../utils/rateP
 import { addonSummary, addonDisplayPrice, roomNightAddons } from "../../../utils/addonPricing.js";
 import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.js";
 import { formatIsoDate } from "../../../utils/date.js";
+import { realRateId, resolveMemberPromoCode } from "../../../utils/promoMemberRates.js";
 import { postBookingWidged } from "../../../api/tracking.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
@@ -723,7 +724,13 @@ export function GuestDetailsForm({ onComplete }) {
       const promocode = promoCodeContext
         ? atob(promoCodeContext)
         : (selectedRoom || []).some((r) => r?.isMemberRate)
-          ? config.defaultMemberPromoCode || ""
+          ? // config.memberPromoCode (hidden promo member rates) first, then defaultMemberPromoCode.
+            resolveMemberPromoCode(config, {
+              propertyId: selectedPropertyId,
+              propertyName: selectedPropertyName,
+            }) ||
+            config.defaultMemberPromoCode ||
+            ""
           : "";
 
       const dateRange = getDateRange(selectedStartDate, selectedEndDate);
@@ -864,7 +871,8 @@ export function GuestDetailsForm({ onComplete }) {
               );
               return {
               date,
-              rate_id: room?.rateId,
+              // A promo member plan's virtual RateId → STAAH's real one.
+              rate_id: realRateId(room?.rateId),
               rate_name: room?.roomPackage,
               amountaftertax: Math.round(dateAmountAfterTax || 0).toString(),
               extraGuests: {

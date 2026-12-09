@@ -42,6 +42,13 @@ export const defaultConfig = {
   // When false, member rates ("Member …" rate plans) are hidden: no member rate row, no "Unlock
   // Member Rate" button, and room "from" prices use the standard rates only.
   enableMemberRates: true,
+  // Member rates from a hidden promo code, for hotels without "Member …" rate plans in STAAH: the
+  // hotel's prices are also fetched with this code, and each discounted plan shows as its member rate
+  // (member row, "Unlock Member Rate", member login). The code isn't shown in the search bar or cart;
+  // it's sent with the booking when a member rate is booked. A string for every hotel, or a function
+  // ({ propertyId, propertyName }) => code ("" for none). Skipped while the guest has their own promo
+  // code applied. See utils/promoMemberRates.js.
+  memberPromoCode: "",
   // Links for the member login's "I agree to the Terms & Conditions and Privacy Policy" text (the
   // agreement is required before an OTP is sent and before a new member's profile is saved). Empty
   // shows the text without links.
