@@ -16,28 +16,10 @@
 .be-cart-left-col {
   flex: 2;
   min-width: 0;
-  /* Scrolls independently within its own pane, matching the cart sidebar's
-     own sticky+internal-scroll behavior (CartOverview.css's .cart-sidebar/
-     .cart-body-scroll) instead of growing the whole page taller — same thin
-     scrollbar styling too, so both sides feel like one consistent split-pane
-     layout rather than one column scrolling the OS default way and the
-     other scrolling on its own.
-
-     position:sticky (not just max-height) is the part that actually makes
-     the scrollbar show up: without it, max-height is measured from the top
-     of the viewport regardless of how far down the page this column starts
-     (below the header/step indicator) — so it could render taller than the
-     visible viewport before its own content ever exceeded that too-generous
-     cap, meaning the page scrolled while this element's own overflow never
-     engaged. Sticky pins it at the same top offset as .cart-sidebar, so its
-     height is measured from where it's actually stuck — the real remaining
-     viewport space — matching .cart-sidebar's own top/max-height values
-     exactly so both columns are pinned at the same scroll position. */
-  position: sticky;
-  top: 92px;
-  max-height: calc(100vh - 120px);
-  overflow-y: auto;
-  padding-right: 0.4rem;
+  /* Normal page flow, not sticky. When both columns were sticky, whichever
+     was shorter slid down as the page scrolled (a blank band above the guest
+     form) while the taller one could not pin and scrolled off the top. Only
+     the cart sidebar pins now (CartOverview.css). */
 }
 
 .be-cart-left-col::-webkit-scrollbar {
