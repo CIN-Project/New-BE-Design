@@ -73,7 +73,7 @@ const BOOKING_DATA_KEY = "be_bookingData";
  * success signal and never made the confirm call at all — confirmPayment
  * below is that missing call.
  */
-export function ConfirmStep({ homeUrl = homeUrlProp, onRetry, onBackToCart }) {
+export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
   const config = useConfig();
 
   // Pehle prop, phir portal ki config.voucherHomeUrl, warna "/" (pehle jaisa)
