@@ -12,6 +12,14 @@ export function useConfig() {
   return config;
 }
 
+// Many config flags (enablePayNow, enableAddOns, hideAddOnsUI, enableEarlyCheckin, ...) are either a
+// plain boolean for every hotel, or a function of the search's current property/dates to decide per
+// hotel. This resolves either shape to its raw value — callers still do their own `=== true` /
+// `!== false` comparison, since different flags default differently when unset.
+export function resolveHotelFlag(flag, args) {
+  return typeof flag === "function" ? flag(args || {}) : flag;
+}
+
 export function requireConfig(config, key, feature) {
   if (config[key] === undefined || config[key] === null || config[key] === "") {
     throw new Error(

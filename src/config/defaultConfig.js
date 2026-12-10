@@ -16,7 +16,8 @@ export const defaultConfig = {
   // entry, so the browser's Back button returns to the previous step instead of leaving the page.
   syncWizardStepToUrl: false,
   // When true, the hotel's STAAH add-ons are offered under the guest details form, per room, and
-  // sent with the booking.
+  // sent with the booking. Also a function ({ propertyId, propertyName }) => boolean, as enablePayNow
+  // — e.g. a site where only one of its hotels uses add-ons.
   enableAddOns: false,
   // When true (with enableAddOns), on phones (≤768px) the add-ons open as a drawer sliding in from
   // the right when the guest details step loads, with Skip / Continue, instead of the carousel under
@@ -35,6 +36,19 @@ export const defaultConfig = {
   // API returns no slots, or none of its add-ons match "early check", the picker doesn't render and
   // nothing changes. Also a function ({ propertyId, propertyName }) => boolean, as enablePayNow.
   enableEarlyCheckin: false,
+  // When true (requires enableAddOns), every room automatically gets one of the hotel's own STAAH
+  // add-ons forced on and locked — the guest can't remove or requantify it. Which add-on: whichever
+  // one's name ends in "<N> Adult" / "<N> Adults", N being that room's own effective headcount (actual
+  // adults, plus any child older than mandatoryHeadcountChildAdultAge). A room whose headcount doesn't
+  // match any add-on's name is left alone. Built for a hotel's mandatory New Year's Eve gala dinner
+  // (one add-on per possible room headcount), but the matching/locking mechanic itself is generic — a
+  // function ({ propertyId, propertyName, startDate, endDate }) => boolean decides which hotel, and
+  // which date range, this applies to (unlike the other per-hotel flags above, also given the current
+  // search's dates, since this one is date-scoped by nature). Also a plain boolean, as enablePayNow.
+  mandatoryHeadcountAddon: false,
+  // See mandatoryHeadcountAddon — a child strictly older than this (in whole years) counts as a full
+  // adult toward the headcount an add-on's name is matched against.
+  mandatoryHeadcountChildAdultAge: 8,
   // When false, the "Pay & Confirm Booking" / "Confirm & Pay" buttons are hidden and Pay Later is the
   // only (primary-styled) way to book. Also a function ({ propertyId, propertyName }) => boolean to
   // decide per hotel (see utils/paymentOptions.js).

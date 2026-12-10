@@ -244,6 +244,12 @@
   color: #ffffff;
 }
 
+/* Mandatory add-ons (config.mandatoryHeadcountAddon): same pill as "selected", but a plain span
+   (never a button) — nothing to click, since the guest can't remove or requantify it. */
+.addon-select-indicator--locked {
+  cursor: default;
+}
+
 .addon-card-checkbox-overlay {
   position: absolute;
   top: 8px;

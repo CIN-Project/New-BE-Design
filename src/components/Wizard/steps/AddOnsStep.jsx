@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useConfig } from "../../../config/configContext.js";
+import { useConfig, resolveHotelFlag } from "../../../config/configContext.js";
 import { useCartContext } from "../../../context/CartContext.js";
 import { useSearchContext } from "../../../context/SearchContext.js";
 import { useStayContext } from "../../../context/StayContext.js";
@@ -141,9 +141,26 @@ export function AddOnsStep() {
   // carousel/drawer is suppressed — e.g. a hotel that selects an add-on's quantity programmatically
   // (enableEarlyCheckin) instead of letting the guest pick add-ons themselves.
   const hideAddOnsUI =
-    (typeof config?.hideAddOnsUI === "function"
-      ? config.hideAddOnsUI({ propertyId: selectedPropertyId, propertyName: selectedPropertyName })
-      : config?.hideAddOnsUI) === true;
+    resolveHotelFlag(config?.hideAddOnsUI, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+    }) === true;
+  // config.mandatoryHeadcountAddon: for a hotel/date-range where this is true, every room gets one of
+  // the hotel's own STAAH add-ons forced on and locked (can't be removed or requantified) — whichever
+  // add-on's name ends in "<N> Adult(s)", N being that room's own effective adult headcount. Built for
+  // Bawa Udaipur's New Year's Eve mandatory gala dinner (3 add-ons, one per headcount of 1/2/3), but
+  // the matching/locking mechanic here is generic — only the "is this hotel/date-range affected" rule
+  // (set in config) is property-specific.
+  const mandatoryHeadcountAddonActive =
+    resolveHotelFlag(config?.mandatoryHeadcountAddon, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+    }) === true;
+  // A child older than this (in whole years) counts as a full adult toward the headcount an add-on's
+  // name is matched against — set directly by the hotel's own policy (Bawa Udaipur: "age > 8").
+  const mandatoryHeadcountChildAdultAge = Number(config?.mandatoryHeadcountChildAdultAge ?? 8);
 
   const [isLoading, setIsLoading] = useState(false);
   const [activeRoom, setActiveRoom] = useState(0);
@@ -267,6 +284,51 @@ export function AddOnsStep() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPropertyId]);
 
+  // Bawa Udaipur's mandatory New Year's Eve gala dinner (config.mandatoryHeadcountAddon) — forces the
+  // headcount-matched add-on onto every room and locks it (see isLocked/setQuantity below) so the
+  // guest can't remove or requantify it. A room whose effective headcount doesn't match any add-on's
+  // name is left alone rather than guessing. Runs after add-ons have loaded; off (first branch) for
+  // every hotel that doesn't set config.mandatoryHeadcountAddon, where it's a no-op every time.
+  useEffect(() => {
+    if (!mandatoryHeadcountAddonActive) {
+      const stripped = chosen.filter((a) => !a.locked);
+      if (stripped.length !== chosen.length) setSelectedAddOns(stripped);
+      return;
+    }
+    if (!addonList || addonList.length === 0) return;
+
+    // "Mandatory Gala Dinner 2 Adult" -> headcount 2. Whichever add-on's name ends in "<N> Adult(s)".
+    const addonByHeadcount = new Map();
+    for (const addon of addonList) {
+      const match = /(\d+)\s*Adults?\s*$/i.exec(addon?.AddonName || "");
+      if (match) addonByHeadcount.set(Number(match[1]), addon);
+    }
+
+    const mandatory = rooms
+      .map((room, index) => {
+        const extraAdultChildren = (room.childAges || []).filter(
+          (age) => age !== "" && Number(age) > mandatoryHeadcountChildAdultAge,
+        ).length;
+        const headcount = (room.adults || 0) + extraAdultChildren;
+        const addon = addonByHeadcount.get(headcount);
+        return addon ? { ...addon, roomIndex: index, quantity: 1, locked: true } : null;
+      })
+      .filter(Boolean);
+
+    const nonLocked = chosen.filter((a) => !a.locked);
+    const existingLocked = chosen.filter((a) => a.locked);
+    const unchanged =
+      mandatory.length === existingLocked.length &&
+      mandatory.every((m) =>
+        existingLocked.some(
+          (e) => (e.roomIndex ?? 0) === m.roomIndex && e.AddonId === m.AddonId && e.quantity === m.quantity,
+        ),
+      );
+    if (unchanged) return;
+    setSelectedAddOns([...nonLocked, ...mandatory]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mandatoryHeadcountAddonActive, addonList, searchRooms]);
+
   // Recompute the cart's add-on totals whenever the selection (or the
   // guest/night counts it depends on) changes. Add-ons for a room the guest
   // has since removed from the search are dropped.
@@ -293,10 +355,16 @@ export function AddOnsStep() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAddOns, searchRooms, numberOfDays]);
 
-  const quantityOf = (addon) =>
-    chosen.find((a) => (a.roomIndex ?? 0) === roomIndex && a.AddonId === addon.AddonId)?.quantity || 0;
+  const entryFor = (addon) =>
+    chosen.find((a) => (a.roomIndex ?? 0) === roomIndex && a.AddonId === addon.AddonId);
+
+  const quantityOf = (addon) => entryFor(addon)?.quantity || 0;
+  // Mandatory add-ons (config.mandatoryHeadcountAddon) are added/kept by their own effect above, not
+  // by the guest — the card shows them as included, with no way to remove or requantify.
+  const isLocked = (addon) => entryFor(addon)?.locked === true;
 
   const setQuantity = (addon, quantity) => {
+    if (isLocked(addon)) return;
     const others = chosen.filter((a) => !((a.roomIndex ?? 0) === roomIndex && a.AddonId === addon.AddonId));
     const next = Math.max(0, Math.min(addonMaxQuantity(addon), quantity));
     setSelectedAddOns(next > 0 ? [...others, { ...addon, roomIndex, quantity: next }] : others);
@@ -389,6 +457,7 @@ export function AddOnsStep() {
               const quantity = quantityOf(addon);
               const maxQuantity = addonMaxQuantity(addon);
               const unit = addonPriceUnit(addon);
+              const locked = isLocked(addon);
               // STAAH sends the text as AddonDescription.
               const description = addon.AddonDescription || addon.Description;
 
@@ -414,7 +483,14 @@ export function AddOnsStep() {
                         +{formatCurrency(addonDisplayPrice(addon))}
                         {unit ? <span className="addon-card-price-unit"> / {unit}</span> : null}
                       </span>
-                      {quantity === 0 ? (
+                      {locked ? (
+                        <span
+                          className="addon-select-indicator addon-select-indicator--locked"
+                          aria-label={`${addon.AddonName || "Add-on"} included automatically`}
+                        >
+                          ✓ Included
+                        </span>
+                      ) : quantity === 0 ? (
                         <button type="button" className="addon-select-indicator" onClick={() => setQuantity(addon, 1)}>
                           + Add
                         </button>

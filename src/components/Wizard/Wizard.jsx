@@ -11,7 +11,7 @@ import { SearchBar } from "../SearchBar/SearchBar.js";
 import { useStayContext } from "../../context/StayContext.js";
 import { useCartContext } from "../../context/CartContext.js";
 import { useSearchContext } from "../../context/SearchContext.js";
-import { useConfig } from "../../config/configContext.js";
+import { useConfig, resolveHotelFlag } from "../../config/configContext.js";
 import { useRepriceSelectedRooms } from "../../hooks/useRepriceSelectedRooms.js";
 import { useSyncSelectedRoomsWithSearch } from "../../hooks/useSyncSelectedRoomsWithSearch.js";
 import "./Wizard.css";
@@ -30,6 +30,10 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
   const config = useConfig();
   const { updateUserDetails, setSelectedAddOns } = useCartContext();
   const {
+    selectedPropertyId,
+    selectedPropertyName,
+    selectedStartDate,
+    selectedEndDate,
     setSelectedPropertyId,
     setSelectedPropertyName,
     setSelectedPropertyPhone,
@@ -43,6 +47,17 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
     setIsDayUse,
     setSearchRooms,
   } = useSearchContext();
+  // Same boolean-or-function shape as enablePayNow/hideAddOnsUI/enableEarlyCheckin — lets a hotel
+  // turn add-ons on for only some of its properties (e.g. one that needs a mandatory per-stay addon),
+  // or only for a date range (e.g. only for stays the mandatory addon actually applies to), instead of
+  // site-wide. startDate/endDate are the current search's, same as mandatoryHeadcountAddon gets.
+  const addOnsEnabled =
+    resolveHotelFlag(config?.enableAddOns, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+    }) === true;
   // Bumped by CartOverview's "Modify Property" link, consumed once by
   // SearchBar's own autoOpenDestinationSignal effect to open specifically
   // the Location dropdown once step 1 mounts — not the calendar or guests,
@@ -506,7 +521,7 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
                 The actual submit button lives in CartOverview's sidebar, wired
                 to this form via the `form` attribute. */}
             <DetailStep.GuestDetailsForm onComplete={onComplete} />
-            {config?.enableAddOns ? <AddOnsStep /> : null}
+            {addOnsEnabled ? <AddOnsStep /> : null}
           </div>
           <CartOverview
             onModifyRooms={(slotIndex) => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import toast, { Toaster } from "react-hot-toast";
-import { useConfig } from "../../../config/configContext.js";
+import { useConfig, resolveHotelFlag } from "../../../config/configContext.js";
 import { useCartContext } from "../../../context/CartContext.js";
 import { useStayContext } from "../../../context/StayContext.js";
 import { useSearchContext } from "../../../context/SearchContext.js";
@@ -143,13 +143,16 @@ export function GuestDetailsForm({ onComplete }) {
   // boolean-or-function shape as enablePayNow. Requires enableAddOns — the chosen slot is carried as
   // an add-on quantity (see the addon-matching effect below), not priced separately.
   const earlyCheckinEnabled =
-    !!config?.enableAddOns &&
-    (typeof config?.enableEarlyCheckin === "function"
-      ? config.enableEarlyCheckin({
-          propertyId: search.selectedPropertyId,
-          propertyName: search.selectedPropertyName,
-        })
-      : config?.enableEarlyCheckin) === true;
+    resolveHotelFlag(config?.enableAddOns, {
+      propertyId: search.selectedPropertyId,
+      propertyName: search.selectedPropertyName,
+      startDate: search.selectedStartDate,
+      endDate: search.selectedEndDate,
+    }) === true &&
+    resolveHotelFlag(config?.enableEarlyCheckin, {
+      propertyId: search.selectedPropertyId,
+      propertyName: search.selectedPropertyName,
+    }) === true;
   // The hotel's own STAAH add-on standing in for early check-in, matched by name (not a fixed
   // AddonId, since every hotel's STAAH add-ons are configured independently) — whichever one the
   // hotel named with "early check" in it, case-insensitive. No match = feature effectively off for

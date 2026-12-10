@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchContext } from "../../context/SearchContext.js";
 import { useStayContext } from "../../context/StayContext.js";
 import { useCartContext } from "../../context/CartContext.js";
-import { useConfig } from "../../config/configContext.js";
+import { useConfig, resolveHotelFlag } from "../../config/configContext.js";
 import { formatDisplayDate } from "../../utils/date.js";
 import { computeStayTotals } from "../../utils/ratePricing.js";
 import { addonStayCharge } from "../../utils/addonPricing.js";
@@ -104,7 +104,15 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     setAddonsDrawerRequest,
   } = useCartContext();
   // Phone add-ons drawer (config.mobileAddOnsDrawer): an "Add-ons … Modify" row reopens it.
-  const showAddonsRow = !!config.enableAddOns && !!config.mobileAddOnsDrawer && addonList?.length > 0;
+  const showAddonsRow =
+    resolveHotelFlag(config?.enableAddOns, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+    }) === true &&
+    !!config.mobileAddOnsDrawer &&
+    addonList?.length > 0;
   const addonsCount = (selectedAddOns || []).reduce((sum, addon) => sum + (addon.quantity || 0), 0);
 
   const [isBaseCostOpen, setIsBaseCostOpen] = useState(false);
