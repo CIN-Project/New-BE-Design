@@ -648,6 +648,47 @@ export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, e
   return { baseTotal, taxTotal, taxByName, nights };
 }
 
+/**
+ * A selected room's "You Saved" amount at its CURRENT prices, the same way the rate card works it out
+ * when the room is picked: a standard rate's own Savings over the stay; a member rate's saving is the
+ * paired standard rate's stay total minus the member rate's (or, with `memberSavingsOffStrike`, the
+ * member rate's own Savings off its struck-through price). `property` must be merged
+ * (mergeRoomContentWithRates). Returns null when the rate (or a member rate's standard pair) isn't in
+ * `property`, so callers can keep the old value.
+ */
+export function computeSelectionSavings(
+  property,
+  { roomId, rateId, isMemberRate, adults, children = 0, childAges = null, infantAge = 0, memberSavingsOffStrike = false },
+) {
+  const room = (property?.RoomData || []).find((r) => r.RoomId === roomId);
+  const rate = (property?.RateData || []).find((r) => r.RateId === rateId);
+  if (!room || !rate) return null;
+  const mappingFor = (id) => (property.Mapping || []).find((m) => m.RoomId === roomId && m.RateId === id);
+  const planFor = (id) => (room.RatePlans || []).find((rp) => rp?.RateId === id);
+  const totalsFor = (id) => {
+    const plan = planFor(id);
+    const mapping = mappingFor(id);
+    return plan && mapping
+      ? computeRatePlanTotals(plan, mapping, adults, children, childAges, infantAge)
+      : null;
+  };
+
+  if (!isMemberRate || memberSavingsOffStrike) {
+    const totals = totalsFor(rateId);
+    return totals ? Math.max(0, Math.round(totals.totalSavings)) : null;
+  }
+
+  const standardRate = (property.RateData || []).find(
+    (r) =>
+      !normalizeRateName(r?.RateName).startsWith("member ") &&
+      findMemberRatePlan(property, room, r).memberRate?.RateId === rateId,
+  );
+  const standardTotals = standardRate ? totalsFor(standardRate.RateId) : null;
+  const memberTotals = totalsFor(rateId);
+  if (!standardTotals || !memberTotals) return null;
+  return Math.max(0, Math.round(standardTotals.totalCartValue - memberTotals.totalCartValue));
+}
+
 export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEndDate, addonAmountTotal, addonTaxTotal }) {
   const nights = nightsBetween(selectedStartDate, selectedEndDate);
   const rooms = (selectedRoom || []).filter((r) => r?.roomId);

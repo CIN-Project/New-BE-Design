@@ -6,7 +6,11 @@ import { useSearchContext } from "../context/SearchContext.js";
 import { useStayContext } from "../context/StayContext.js";
 import { useCartContext } from "../context/CartContext.js";
 import { getRoomsRates, getInventory } from "../api/rates.js";
-import { mergeRoomContentWithRates, buildRoomSelection } from "../utils/ratePricing.js";
+import {
+  mergeRoomContentWithRates,
+  buildRoomSelection,
+  computeSelectionSavings,
+} from "../utils/ratePricing.js";
 import { formatIsoDate } from "../utils/date.js";
 import { decodeBase64 } from "../utils/base64.js";
 import { addPromoMemberRates, fetchPromoMemberInventory } from "../utils/promoMemberRates.js";
@@ -239,9 +243,22 @@ export function useRepriceSelectedRooms() {
               if (!room || !rate || !mapping) return slot;
 
               const fresh = freshGuests(slot);
+              // "You Saved" at the new prices (dates/guests changed), not the amount from when the
+              // room was picked; kept as before only if it can't be worked out.
+              const freshSavings = computeSelectionSavings(merged, {
+                roomId: slot.roomId,
+                rateId: slot.rateId,
+                isMemberRate: slot.isMemberRate,
+                adults: fresh.adults ?? 1,
+                children: fresh.children ?? 0,
+                childAges: fresh.childAges,
+                infantAge: propertyInfantAge,
+                // Same basis as the rate card's member "Save ₹…" (see StayStep's memberSavings).
+                memberSavingsOffStrike: config?.showStandardRateSavings === true,
+              });
               const repriced = buildRoomSelection(room, mapping, rate, fresh.adults ?? 1, {
                 isMemberRate: slot.isMemberRate,
-                savings: slot.savings,
+                savings: freshSavings ?? slot.savings,
               });
               // Also carries the fresh adults/children/childAges/infantAge
               // onto the slot itself (buildRoomSelection's own return doesn't

@@ -642,6 +642,7 @@ function RateCard({
   animating,
   user,
 }) {
+  const config = useConfig();
   const { memberMapping, memberRate, memberRatePlan } = findMemberRatePlan(
     property,
     room,
@@ -667,10 +668,16 @@ function RateCard({
       )
     : null;
 
+  // Member saving: off the struck-through price when config.showStandardRateSavings (same basis as
+  // the Standard row's "Save ₹…"), otherwise the standard price minus the member price.
   const memberSavings = memberTotals
     ? Math.max(
         0,
-        Math.round(standardTotals.totalCartValue - memberTotals.totalCartValue),
+        Math.round(
+          config.showStandardRateSavings
+            ? memberTotals.totalSavings
+            : standardTotals.totalCartValue - memberTotals.totalCartValue,
+        ),
       )
     : 0;
 
@@ -756,6 +763,13 @@ function RateCard({
               </span>
               <span className="be-rate-option-meta">
                 <span className="be-rate-option-label">Standard Rate</span>
+                {/* config.showStandardRateSavings: the standard rate's own saving (struck-through price
+                    minus its price), styled like the member row's "Save ₹…". */}
+                {config.showStandardRateSavings && Math.round(standardTotals.totalSavings) > 0 && (
+                  <span className="be-rate-option-savings">
+                    Save &#8377;{formatMoney(Math.round(standardTotals.totalSavings))}
+                  </span>
+                )}
               </span>
             </div>
             <span className="be-rate-option-price">

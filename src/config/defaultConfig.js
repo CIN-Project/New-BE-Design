@@ -63,6 +63,10 @@ export const defaultConfig = {
   // ({ propertyId, propertyName }) => code ("" for none). Skipped while the guest has their own promo
   // code applied. See utils/promoMemberRates.js.
   memberPromoCode: "",
+  // When true, the Standard Rate row shows "Save ₹…" (its struck-through price minus its price), and
+  // the Member Rate row's "Save ₹…" (and the cart's "You Saved") is also counted off the struck-through
+  // price instead of off the standard price. False keeps the Standard Rate row without it.
+  showStandardRateSavings: false,
   // Links for the member login's "I agree to the Terms & Conditions and Privacy Policy" text (the
   // agreement is required before an OTP is sent and before a new member's profile is saved). Empty
   // shows the text without links.
