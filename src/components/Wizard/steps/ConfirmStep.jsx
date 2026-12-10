@@ -73,8 +73,12 @@ const BOOKING_DATA_KEY = "be_bookingData";
  * success signal and never made the confirm call at all — confirmPayment
  * below is that missing call.
  */
-export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
+export function ConfirmStep({ homeUrl = homeUrlProp, onRetry, onBackToCart }) {
   const config = useConfig();
+
+  // Pehle prop, phir portal ki config.voucherHomeUrl, warna "/" (pehle jaisa)
+  const homeUrl = homeUrlProp ?? config?.voucherHomeUrl ?? "/";
+
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [responseJson, setResponseJson] = useState(null);
@@ -244,7 +248,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
       if (cancelled) return;
 
       const parsedResponseJsonResp = parsePaymentResponse(rawResponse);
-      console.log("parsedResponseJsonResp",parsedResponseJsonResp);
+      console.log("parsedResponseJsonResp", parsedResponseJsonResp);
       const resultEntry = parsedResponseJsonResp?.[0] || null;
       const parsedResponseJson = resultEntry?.responseJson || null;
       // A failed payment comes back from STAAH with masked placeholders ("XXXXX") for these fields;
@@ -555,7 +559,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
             bookingDetailsJson: details || parsedBookingData,
           });
         }
-        
+
       } catch (err) {
         console.error(
           "[PAYMENT-FLOW] ConfirmStep.jsx: confirmPayment call THREW — treating as failed",
@@ -777,7 +781,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
         if (paymentResp?.errorMessage !== "success") {
           throw new Error(
             paymentResp?.errorMessage ||
-              "Payment request failed. Please try again.",
+            "Payment request failed. Please try again.",
           );
         }
 
@@ -855,7 +859,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
       if (paymentResp?.errorMessage !== "success") {
         throw new Error(
           paymentResp?.errorMessage ||
-            "Payment request failed. Please try again.",
+          "Payment request failed. Please try again.",
         );
       }
 
@@ -953,8 +957,17 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
 
   // Desktop: no popup — the same status/retry card renders inline as part
   // of the normal booking page (see the effect above for why).
-    return createPortal(
-    <div className="be-voucher-overlay">{content}</div>,
+  return createPortal(
+    // <div className="be-voucher-overlay">{content}</div>,
+    <div
+      className={
+        config?.voucherWhiteBlurBackdrop
+          ? "be-voucher-overlay be-voucher-overlay--white"
+          : "be-voucher-overlay"
+      }
+    >
+      {content}
+    </div>,
     document.body,
   );
 }

@@ -120,5 +120,12 @@ export const defaultConfig = {
   // above the bar by dropdownsFitToScreen. A number, or a function returning one (measured on open).
   dropdownTopOffset: 0,
   properties: [],
+
+  // Booking confirmation voucher (ConfirmStep). Dono opt-in hain; unset rahe to purana behaviour.
+  // "Done & Return Home" / "Return Home" is URL par jayega. Unset = "/".
+  voucherHomeUrl: undefined,
+  // true = voucher popup ka backdrop white + blur (peeche ka page hide), false = purana dark backdrop.
+  voucherWhiteBlurBackdrop: false,
+  
   debug: false,
 };
