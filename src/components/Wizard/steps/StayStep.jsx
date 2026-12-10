@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { useConfig } from "../../../config/configContext.js";
 import { useSearchContext } from "../../../context/SearchContext.js";
 import { useStayContext } from "../../../context/StayContext.js";
@@ -2458,7 +2458,14 @@ export function StayStep({ onRoomsSelected }) {
 
   return (
     <div className="be-stay-step">
-      <Toaster position="top-right" />
+      {/* No <Toaster> of its own — Wizard.jsx always mounts a compact
+          <SearchBar> alongside this step (step 1 only), and react-hot-toast's
+          toast store is global: a second <Toaster> here rendered every
+          toast.error(...) call twice, once in each mounted Toaster. The
+          SearchBar one (portaled to document.body, top-center) is this
+          step's only Toaster now; DetailStep.jsx still needs its own since
+          neither SearchBar's nor this one is mounted by the time the guest
+          reaches step 2. */}
 
       {!loading && !error && rooms.length > 0 && (
         <RoomSlotStepper
