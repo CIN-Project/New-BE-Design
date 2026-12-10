@@ -250,6 +250,15 @@
   cursor: default;
 }
 
+/* The rest of a mandatoryHeadcountAddon group once one add-on in it has already locked in for this
+   room (e.g. room is 1 adult: "Gala Dinner 2/3 Adult" show this instead of a clickable "+ Add"). */
+.addon-select-indicator--disabled {
+  cursor: default;
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #aaa;
+}
+
 .addon-card-checkbox-overlay {
   position: absolute;
   top: 8px;

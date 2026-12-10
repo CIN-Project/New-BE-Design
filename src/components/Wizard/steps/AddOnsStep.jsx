@@ -21,6 +21,11 @@ function formatCurrency(value) {
 
 const DESC_LINES = 3;
 
+// "Mandatory Gala Dinner 2 Adult" -> headcount 2. Whichever add-on's name ends in "<N> Adult(s)" is
+// part of the mandatoryHeadcountAddon group (shared by the lock effect and the render below, so a
+// room's non-matching add-ons in that same group can be disabled rather than left pickable).
+const HEADCOUNT_ADDON_NAME_RE = /(\d+)\s*Adults?\s*$/i;
+
 // The first `length` characters, cut at a whole word, without dangling punctuation.
 function previewOf(text, length) {
   const cut = text.slice(0, length);
@@ -297,10 +302,9 @@ export function AddOnsStep() {
     }
     if (!addonList || addonList.length === 0) return;
 
-    // "Mandatory Gala Dinner 2 Adult" -> headcount 2. Whichever add-on's name ends in "<N> Adult(s)".
     const addonByHeadcount = new Map();
     for (const addon of addonList) {
-      const match = /(\d+)\s*Adults?\s*$/i.exec(addon?.AddonName || "");
+      const match = HEADCOUNT_ADDON_NAME_RE.exec(addon?.AddonName || "");
       if (match) addonByHeadcount.set(Number(match[1]), addon);
     }
 
@@ -362,6 +366,10 @@ export function AddOnsStep() {
   // Mandatory add-ons (config.mandatoryHeadcountAddon) are added/kept by their own effect above, not
   // by the guest — the card shows them as included, with no way to remove or requantify.
   const isLocked = (addon) => entryFor(addon)?.locked === true;
+  // The other add-ons in that same "<N> Adult(s)" group (e.g. this room is 1 adult, so "Gala Dinner 2
+  // Adult"/"3 Adult" are disabled, not just left pickable) — only the headcount-matched one locks in.
+  const isHeadcountMismatch = (addon) =>
+    mandatoryHeadcountAddonActive && !isLocked(addon) && HEADCOUNT_ADDON_NAME_RE.test(addon?.AddonName || "");
 
   const setQuantity = (addon, quantity) => {
     if (isLocked(addon)) return;
@@ -458,6 +466,7 @@ export function AddOnsStep() {
               const maxQuantity = addonMaxQuantity(addon);
               const unit = addonPriceUnit(addon);
               const locked = isLocked(addon);
+              const headcountMismatch = isHeadcountMismatch(addon);
               // STAAH sends the text as AddonDescription.
               const description = addon.AddonDescription || addon.Description;
 
@@ -489,6 +498,13 @@ export function AddOnsStep() {
                           aria-label={`${addon.AddonName || "Add-on"} included automatically`}
                         >
                           ✓ Included
+                        </span>
+                      ) : headcountMismatch ? (
+                        <span
+                          className="addon-select-indicator addon-select-indicator--disabled"
+                          aria-label={`${addon.AddonName || "Add-on"} is not available for this room`}
+                        >
+                          Not Applicable
                         </span>
                       ) : quantity === 0 ? (
                         <button type="button" className="addon-select-indicator" onClick={() => setQuantity(addon, 1)}>
