@@ -28,7 +28,13 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
   const [step, setStep] = useState(1);
   const { setActiveRoomSlotIndex, setSelectedRoom, selectedRoom } = useStayContext();
   const config = useConfig();
-  const { updateUserDetails, setSelectedAddOns } = useCartContext();
+  const {
+    updateUserDetails,
+    selectedAddOns,
+    setSelectedAddOns,
+    setAddonList,
+    setAddonPropertyId,
+  } = useCartContext();
   const {
     selectedPropertyId,
     selectedPropertyName,
@@ -58,6 +64,20 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       startDate: selectedStartDate,
       endDate: selectedEndDate,
     }) === true;
+  // AddOnsStep (the only place that otherwise clears selectedAddOns/addonList on a property change —
+  // see its own fetch-effect doc comment) only renders while addOnsEnabled is true (just below), so it
+  // unmounts the instant a guest switches to a property/date-range add-ons aren't enabled for — e.g.
+  // picking a different hotel than Bawa Udaipur, or Udaipur outside the New Year's Eve window. Once
+  // unmounted, its effects can't run anymore, so whatever was selected (including a mandatoryHeadcount-
+  // Addon's locked entry) stuck around in the cart with no page left showing it. This runs here instead,
+  // where it's guaranteed to fire regardless of whether AddOnsStep is currently mounted.
+  useEffect(() => {
+    if (addOnsEnabled || selectedAddOns.length === 0) return;
+    setSelectedAddOns([]);
+    setAddonList([]);
+    setAddonPropertyId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addOnsEnabled]);
   // Bumped by CartOverview's "Modify Property" link, consumed once by
   // SearchBar's own autoOpenDestinationSignal effect to open specifically
   // the Location dropdown once step 1 mounts — not the calendar or guests,
