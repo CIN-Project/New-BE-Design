@@ -845,7 +845,7 @@ function RateCard({
           }
         >
           {isSelected
-            ? "Selected"
+            ? "✓ Selected"
             : effectiveTab === "member"
               ? user
                 ? "Book Member Rate"
