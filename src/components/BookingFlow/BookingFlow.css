@@ -105,3 +105,52 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+
+/* Phone search sheet redesign: title bar, a cream sheet with each field as its own
+   white rounded card (icon in a tinted circle), dates side by side, rounded button.
+   !important because SearchBar.css styles these same fields at several specificities
+   for the inline/desktop bar; everything here is scoped to the sheet. */
+.be-booking-flow-mobile-modal { background: #fbf9f5; }
+.be-booking-flow-mobile-modal-header { justify-content: space-between !important; padding: 1rem 1.25rem !important; background: #ffffff; border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
+/* Close button: same light tinted circle as the field icons instead of the half gold ring. */
+.be-booking-flow-mobile-modal-close,
+.be-booking-flow-mobile-modal-close:hover { width: 36px !important; height: 36px !important; min-width: 36px !important; border: 0 !important; background: color-mix(in srgb, var(--be-color-primary, #846836) 8%, transparent) !important; color: var(--be-color-primary, #846836) !important; }
+.be-booking-flow-mobile-modal-close:hover { background: color-mix(in srgb, var(--be-color-primary, #846836) 14%, transparent) !important; }
+.be-booking-flow-mobile-modal-close svg { overflow: visible; }
+
+.be-booking-flow-mobile-modal-title { font-family: var(--be-font-serif, Georgia, serif); font-size: 1.35rem; line-height: 1.2; color: var(--be-color-text, #1d1d1d); }
+.be-booking-flow-mobile-modal .be-booking-widget-wrap { background: transparent !important; padding: 1rem 1.25rem 1.25rem !important; box-shadow: none !important; border: 0 !important; }
+.be-booking-flow-mobile-modal .be-booking-form { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0.5rem !important; background: transparent !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+.be-booking-flow-mobile-modal .be-date-group-pair { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0.5rem !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+.be-booking-flow-mobile-modal .be-form-group,
+.be-booking-flow-mobile-modal .be-date-group-pair { width: 100% !important; max-width: none !important; box-sizing: border-box !important; }
+.be-booking-flow-mobile-modal .be-form-group { display: flex !important; align-items: center !important; gap: 0.65rem !important; background: #ffffff !important; border: 1px solid #ebe7df !important; border-radius: 10px !important; padding: 0.5rem 0.85rem !important; margin: 0 !important; min-height: 0 !important; }
+/* overflow: visible: the icons' strokes run a little past their viewBox, which the svg clipped
+   (flattened calendar bottom, Travelers icon cut on the right). */
+.be-booking-flow-mobile-modal .be-form-group > svg { width: 30px !important; height: 30px !important; padding: 7px; border-radius: 50%; background: color-mix(in srgb, var(--be-color-primary, #846836) 8%, transparent); color: var(--be-color-primary, #846836); flex-shrink: 0; margin: 0 !important; overflow: visible !important; }
+.be-booking-flow-mobile-modal .be-form-field-inputs { min-width: 0; flex: 1; }
+.be-booking-flow-mobile-modal .be-form-field-inputs label { font-size: 0.6rem !important; letter-spacing: 0.14em !important; color: var(--be-color-text-muted, #777) !important; margin-bottom: 1px !important; }
+.be-booking-flow-mobile-modal .be-custom-select-display { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; }
+/* Location dropdown arrow: 12px read as too small next to the 34px icon circles. */
+.be-booking-flow-mobile-modal .be-custom-select-display > svg { width: 16px !important; height: 16px !important; opacity: 1 !important; flex-shrink: 0; overflow: visible; }
+
+/* 50px tall (was ~68px) with a lighter shadow, so it no longer outweighs the field cards. */
+.be-booking-flow-mobile-modal .be-btn-booking-pill { border-radius: 10px !important; margin-top: 0.5rem !important; height: 50px !important; min-height: 0 !important; padding: 0 1rem !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important; }
+.be-booking-flow-mobile-modal .be-btn-booking-pill-label { font-size: 0.78rem !important; }
+/* The bar's hover (white fill, 8% grow) is for the desktop bar; on phones a tap can leave it
+   stuck, flashing the button white and wider than the cards. */
+.be-booking-flow-mobile-modal .be-btn-booking-pill:hover { background-color: var(--be-color-primary, #846836) !important; color: #ffffff !important; transform: none !important; }
+
+/* Location list and Travelers popup: exactly the width of their card (they were 15-20px
+   narrower). -1px reaches past the card's 1px border to its outer edge. */
+.be-booking-flow-mobile-modal .be-destination-modal,
+.be-booking-flow-mobile-modal .be-travelers-modal { left: -1px !important; right: -1px !important; width: auto !important; max-width: none !important; min-width: 0 !important; box-sizing: border-box !important; }
+
+/* Location list: hotel names were 12.8px (smaller than the field text), city headings 10.9px. */
+.be-booking-flow-mobile-modal .be-destination-option { font-size: 0.95rem !important; padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+.be-booking-flow-mobile-modal .be-destination-group-title { font-size: 0.75rem !important; }
+
+/* Small phones (320px): the two date cards are too narrow for icon + date. */
+@media (max-width: 360px) {
+  .be-booking-flow-mobile-modal .be-date-group > svg { display: none !important; }
+}

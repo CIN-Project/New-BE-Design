@@ -120,7 +120,7 @@
     width: 22px;
     height: 22px;
     flex-shrink: 0;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
   }
   .be-step-item--active .be-step-num,
   .be-step-item--completed .be-step-num {
@@ -138,10 +138,17 @@
   }
   .be-step-item {
     gap: 0.4rem;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     line-height: 1.2;
     padding: 0;
     background: none;
     min-width: 0;
+  }
+}
+
+/* Below 400px 0.8rem wrapped each step onto two lines at 375px; a smaller step up keeps it on one. */
+@media (max-width: 399px) {
+  .be-step-item {
+    font-size: 0.74rem;
   }
 }

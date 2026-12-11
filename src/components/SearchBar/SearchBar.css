@@ -1476,3 +1476,32 @@
   }
 }
 
+/* Phone "edit search" form (pencil on the compact summary): same look as the BookingFlow
+   phone sheet — "Modify Search" title, a cream panel with each field as a white rounded
+   card (icon in a tinted circle), dates side by side, a full-width 50px Search button.
+   !important because the compact bar styles these fields at several specificities above. */
+.be-compact-edit-title { display: none; }
+@media (max-width: 768px) {
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing { background: #fbf9f5 !important; border-radius: 14px !important; padding: 0 !important; border: 1px solid #e3ddd2 !important; outline: 0 !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-booking-form { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0.5rem !important; padding: 3.5rem 1rem 1rem !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-compact-edit-title { display: block; position: absolute; top: 1.15rem; left: 1rem; font-family: var(--be-font-serif, Georgia, serif); font-size: 1.3rem; line-height: 1.2; color: var(--be-color-text, #1d1d1d); }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-compact-close-btn { top: 0.8rem !important; right: 0.8rem !important; width: 36px !important; height: 36px !important; border: 0 !important; background: color-mix(in srgb, var(--be-color-primary, #846836) 8%, transparent) !important; color: var(--be-color-primary, #846836) !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-date-group-pair { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0.5rem !important; border: 0 !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-group { display: flex !important; align-items: center !important; gap: 0.65rem !important; background: #fff !important; border: 1px solid #ebe7df !important; border-radius: 10px !important; padding: 0.5rem 0.85rem !important; margin: 0 !important; min-height: 0 !important; width: 100% !important; max-width: none !important; box-sizing: border-box !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-group::after, .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-group::before, .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-date-group-pair::after, .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-date-group-pair::before { display: none !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-group > svg { width: 30px !important; height: 30px !important; padding: 7px !important; border-radius: 50%; background: color-mix(in srgb, var(--be-color-primary, #846836) 8%, transparent); color: var(--be-color-primary, #846836); flex-shrink: 0; margin: 0 !important; overflow: visible !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-field-inputs { min-width: 0; flex: 1; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-form-field-inputs label { font-size: 0.6rem !important; letter-spacing: 0.14em !important; color: var(--be-color-text-muted, #777) !important; margin-bottom: 1px !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-custom-select-display { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-custom-select-display > svg { width: 16px !important; height: 16px !important; opacity: 1 !important; flex-shrink: 0; overflow: visible; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-btn-booking-pill { width: 100% !important; height: 50px !important; border-radius: 10px !important; padding: 0 1rem !important; margin: 0.3rem 0 0 !important; gap: 0.6rem !important; justify-self: stretch !important; box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important; transform: none !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-btn-booking-pill-label { display: inline !important; font-size: 0.78rem !important; font-weight: 700 !important; letter-spacing: 0.16em !important; text-transform: uppercase !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-destination-option { font-size: 0.95rem !important; padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-destination-group-title { font-size: 0.75rem !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-destination-modal, .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-travelers-modal { left: -1px !important; right: -1px !important; width: auto !important; max-width: none !important; min-width: 0 !important; box-sizing: border-box !important; }
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-btn-booking-pill > svg { width: 17px !important; height: 17px !important; }
+}
+/* Small phones (320px): date cards too narrow for icon + date. */
+@media (max-width: 360px) {
+  .be-booking-widget-wrap.be-booking-widget-wrap--compact.be-mobile-editing .be-date-group > svg { display: none !important; }
+}

@@ -282,6 +282,13 @@ export function SearchBar({
     suppressNextOutsideCloseRef.current = true;
   };
 
+  // Location / Check-in / Check-out / Travelers triggers: a second tap on an open dropdown closes it (openOnly
+  // alone reopened it, so the list could only be closed by tapping elsewhere).
+  const toggleOnly = (isOpen, setter, threshold) => {
+    if (isOpen) setter(false);
+    else openOnly(setter, threshold);
+  };
+
   // "Modify Property" (CartOverview.jsx, via Wizard.jsx's
   // modifyPropertySignal) — auto-opens ONLY the Location dropdown once step
   // 1 mounts, not the calendar or guests, both of which already have their
@@ -634,6 +641,9 @@ export function SearchBar({
         onSubmit={handleSubmit}
       >
         {isCompact && mobileEditOpen && (
+          <span className="be-compact-edit-title">Modify Search</span>
+        )}
+        {isCompact && mobileEditOpen && (
           <button
             type="button"
             className="be-compact-close-btn"
@@ -704,7 +714,7 @@ export function SearchBar({
           selectedPropertyId={search?.selectedPropertyId}
           onSelect={handleSelectProperty}
           isOpen={showDestModal}
-          onToggle={() => openOnly(setShowDestModal, 350)}
+          onToggle={() => toggleOnly(showDestModal, setShowDestModal, 350)}
           modalRef={destModalRef}
           triggerId="be-destination-trigger"
           openUpwards={openUpwards}
@@ -717,7 +727,7 @@ export function SearchBar({
           selectedEndDate={search.selectedEndDate}
           onChangeRange={handleChangeRange}
           isOpen={showCalModal}
-          onOpen={() => openOnly(setShowCalModal, 460)}
+          onOpen={() => toggleOnly(showCalModal, setShowCalModal, 460)}
           modalRef={calModalRef}
           openUpwards={openUpwards}
           getDayRate={resolvedGetDayRate}
@@ -737,7 +747,7 @@ export function SearchBar({
           onUpdateChildAge={search.updateChildAge}
           maxChildAge={propertyChildAge}
           isOpen={showGuestsModal}
-          onToggle={() => openOnly(setShowGuestsModal, 350)}
+          onToggle={() => toggleOnly(showGuestsModal, setShowGuestsModal, 350)}
           onDone={() => {
             setShowGuestsModal(false);
           }}

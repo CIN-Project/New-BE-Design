@@ -185,6 +185,7 @@ export function BookingFlow({
             style={portalCssVars}
           >
             <div className="be-booking-flow-mobile-modal-header">
+              <span className="be-booking-flow-mobile-modal-title">Book Your Stay</span>
               <button
                 type="button"
                 className="be-booking-flow-mobile-modal-close"
