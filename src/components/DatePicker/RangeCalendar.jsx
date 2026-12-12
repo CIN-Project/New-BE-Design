@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getMonthDays, MONTH_NAMES, getISTNow } from "../../utils/date.js";
 import "./RangeCalendar.css";
+
+// Smallest gap (px) kept between the dropdown calendar and the screen's edges.
+const VIEWPORT_GAP = 16;
 
 function DayCell({
   day,
@@ -151,29 +154,49 @@ export function RangeCalendar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calStartMonth, calStartYear]);
 
-  const prevMonths = (e) => {
-    e.stopPropagation();
-    setCalStartMonth((prev) => {
-      let next = prev - 1;
-      if (next < 0) {
-        next = 11;
-        setCalStartYear((y) => y - 1);
-      }
-      return next;
-    });
-  };
+  const calendarRef = useRef(null);
+  const setCalendarNode = useCallback(
+    (node) => {
+      calendarRef.current = node;
+      if (typeof modalRef === "function") modalRef(node);
+      else if (modalRef) modalRef.current = node;
+    },
+    [modalRef]
+  );
 
-  const nextMonths = (e) => {
+  // The dropdown is placed relative to the date fields (RangeCalendar.css),
+  // and where those sit differs per site and screen width — so shift it back
+  // whenever it would run past the left or right edge of the screen.
+  useLayoutEffect(() => {
+    if (embedded) return;
+    const keepOnScreen = () => {
+      const node = calendarRef.current;
+      if (!node) return;
+      node.style.marginLeft = "";
+      const { left, right, width } = node.getBoundingClientRect();
+      const screenWidth = document.documentElement.clientWidth;
+      if (width > screenWidth - VIEWPORT_GAP * 2) return;
+      let shift = 0;
+      if (left < VIEWPORT_GAP) shift = VIEWPORT_GAP - left;
+      else if (right > screenWidth - VIEWPORT_GAP) shift = screenWidth - VIEWPORT_GAP - right;
+      if (shift) node.style.marginLeft = `${shift}px`;
+    };
+    keepOnScreen();
+    window.addEventListener("resize", keepOnScreen);
+    return () => window.removeEventListener("resize", keepOnScreen);
+  }, [embedded]);
+
+  // Month and year are set together, outside any state updater: updaters run
+  // twice under React StrictMode, so changing the year from inside the
+  // month's updater skipped a whole year at every December/January crossing.
+  const shiftMonths = (e, delta) => {
     e.stopPropagation();
-    setCalStartMonth((prev) => {
-      let next = prev + 1;
-      if (next > 11) {
-        next = 0;
-        setCalStartYear((y) => y + 1);
-      }
-      return next;
-    });
+    const target = new Date(calStartYear, calStartMonth + delta, 1);
+    setCalStartMonth(target.getMonth());
+    setCalStartYear(target.getFullYear());
   };
+  const prevMonths = (e) => shiftMonths(e, -1);
+  const nextMonths = (e) => shiftMonths(e, 1);
 
   const handleDayClick = (date) => {
     if (isDayUse) {
@@ -206,7 +229,7 @@ export function RangeCalendar({
 
   return (
     <div
-      ref={modalRef}
+      ref={setCalendarNode}
       className={embedded ? "be-calendar-embedded" : `be-calendar-modal be-modal-anim ${openUpwards ? "be-modal--open-up" : ""}`}
     >
       <div className="be-cal-header-nav">

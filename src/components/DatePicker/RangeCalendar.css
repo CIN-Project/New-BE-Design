@@ -5,7 +5,7 @@
   top: 115%;
   left: 84%;
   transform: translateX(-50%);
-  width: 660px;
+  width: 800px;
   max-width: min(90vw, calc(100vw - 2rem));
   box-sizing: border-box;
   background: #ffffff;
@@ -101,6 +101,8 @@
      for the actual root cause this guards the same chain against at this
      level too. */
   min-width: 0;
+  /* Lets .be-cal-day-rate size its text from this month's width (cqi). */
+  container-type: inline-size;
 }
 
 .be-cal-weekdays {
@@ -138,16 +140,16 @@
   justify-content: center;
   /* A 1fr grid track defaults to minmax(auto, 1fr) — "auto" means it won't
      shrink below its item's own min-content size. .be-cal-day-rate's
-     white-space:nowrap (needed so a truncating price shows one line, not a
-     wrapped one) means a wide price's min-content width IS its full
+     white-space:nowrap (needed so a price shows on one line, not
+     wrapped) means a wide price's min-content width IS its full
      unwrapped text width, which became this cell's own min-content
      contribution — expanding its track past its fair 1/7 share and pushing
      every column after it (ultimately the whole grid) out past the
      calendar's right edge. min-width:0 caps that contribution at 0, so the
      grid actually holds all 7 columns to equal 1fr widths regardless of
      how wide any one day's price text naturally is; .be-cal-day-rate's own
-     max-width:92% + ellipsis (further down) is what then keeps that price
-     readable/truncated within its now-correctly-sized cell. */
+     font-size (further down) is what then keeps that price inside its
+     now-correctly-sized cell. */
   min-width: 0;
   padding: 2px 0;
   font-size: 0.8rem;
@@ -167,35 +169,22 @@
 }
 
 .be-cal-day-rate {
-  font-size: 0.58rem;
+  font-size: clamp(8px, 2.7cqi, 0.58rem);
   line-height: 1;
   margin-top: 4px;
   font-weight: 600;
   color: var(--be-color-primary, #846836);
   background: rgba(132, 104, 54, 0.08);
-  padding: 2px 4px;
+  padding: 2px 0.25em;
   border-radius: 100px;
   display: inline-block;
-  /* A 5-digit price ("₹10,000") is naturally wider than this pill's cell
-     (inline-block sizes purely to its own text, with nothing here capping
-     it) — it just spilled out symmetrically on both sides, and for the
-     calendar's last column that overflow extends straight past the
-     calendar's own edge with no adjacent cell to absorb it into. Capping
-     to the cell's own width and truncating (rather than reducing font-size
-     further, which would make every other price harder to read for a case
-     that's only ever a few characters over) keeps every pill inside its
-     cell regardless of how many digits the price has.
-     92%, not a full 100%: .be-cal-days has no column-gap, so adjacent cells
-     touch with zero gutter between them — a pill capped at exactly 100% of
-     its own cell reaches that cell's true edge, which for the last (SA)
-     column IS the calendar card's own inner edge, reading as flush/
-     touching the card border instead of matching every other cell's own
-     implicit breathing room from its neighbors. */
-  max-width: 92%;
+  /* The whole price must always be readable, so it is never truncated:
+     instead its size follows the month grid's width (cqi — see
+     .be-cal-month-grid's container-type), which keeps up to 7 digits
+     ("₹12,54,999") inside one day cell on every screen. */
+  letter-spacing: -0.02em;
   box-sizing: border-box;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Shown in place of .be-cal-day-rate while rate-et's 6-month chunk for this
@@ -327,6 +316,15 @@
   flex-shrink: 0;
 }
 
+/* The desktop dropdown's day cells are wide enough for long prices; keep the
+   rows at their usual height instead of letting them grow square with it. */
+@media (min-width: 1025px) {
+  .be-calendar-modal .be-cal-day {
+    aspect-ratio: auto;
+    height: 44px;
+  }
+}
+
 /* Widened from 768px to 1024px: the desktop left:84%/transform:translateX(-50%)
    positioning above is tuned for the wide desktop capsule bar and pushes the
    calendar toward/off the right edge on tablet-width forms too, not just
@@ -357,6 +355,11 @@
    advancing one month at a time now that there's nothing to keep in sync
    alongside it. */
 @media (max-width: 768px) {
+  /* Less side padding, so the day cells get the room for their prices */
+  .be-calendar-modal {
+    padding: 1rem 0.5rem;
+  }
+
   .be-cal-months-titles .be-cal-month-title:nth-child(2),
   .be-cal-grids .be-cal-month-grid:nth-child(2) {
     display: none;
