@@ -52,7 +52,10 @@ export function addonLines(addon, adults, children) {
  * addonAmountTotal and addonTaxTotal together (as it does a room's base and tax).
  */
 export function addonStayCharge(addon, { adults, children, nights }) {
-  const times = addon?.Type === "R" ? nights : 1;
+  // A locked mandatoryHeadcountAddon entry (see AddOnsStep.jsx) is a single event for the whole stay
+  // (e.g. Bawa Udaipur's New Year's Eve gala dinner) — charged once regardless of how many nights were
+  // booked, even if the hotel's own STAAH add-on happens to be configured Type "R" (per-night).
+  const times = addon?.locked ? 1 : addon?.Type === "R" ? nights : 1;
   return addonLines(addon, adults, children).reduce(
     (acc, [, rate, units]) => {
       const afterTax = Number(rate.amountAfterTax) || 0;
@@ -88,7 +91,11 @@ function rateSection(rate, units) {
  */
 export function roomNightAddons(selectedAddOns, { roomIndex, nightIndex, adults, children }) {
   return (selectedAddOns || [])
-    .filter((addon) => (addon?.roomIndex ?? 0) === roomIndex && (addon?.Type === "R" || nightIndex === 0))
+    .filter(
+      (addon) =>
+        (addon?.roomIndex ?? 0) === roomIndex &&
+        ((addon?.Type === "R" && !addon?.locked) || nightIndex === 0),
+    )
     .map((addon) => {
       const sections = {};
       let amount = 0;
