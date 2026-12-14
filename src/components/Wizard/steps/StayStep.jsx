@@ -2342,7 +2342,7 @@ export function StayStep({ onRoomsSelected }) {
 
   return (
     <div className="be-stay-step">
-      <Toaster position="top-right" />
+      {/* <Toaster position="top-right" /> */}
 
       {!loading && !error && rooms.length > 0 && (
         <RoomSlotStepper

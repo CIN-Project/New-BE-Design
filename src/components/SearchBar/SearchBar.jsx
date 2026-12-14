@@ -750,15 +750,17 @@ export function SearchBar({
 
       {mounted &&
         createPortal(
+
+          // <Toaster
+          //   position="top-center"
+          //   containerStyle={{ top: 100, zIndex: 10000000 }}
+          // />,
+
           <Toaster
-            position="top-center"
-            // Both this and BookingFlow's full-screen mobile search modal
-            // (.be-booking-flow-mobile-modal, z-index: 9999999) are
-            // portaled to document.body as siblings — without a z-index
-            // higher than that modal's, the toast fired fine but rendered
-            // completely hidden behind its opaque white background.
-            containerStyle={{ top: 100, zIndex: 10000000 }}
+            position="top-right"
+            containerStyle={{ zIndex: 10000000 }}
           />,
+
           document.body,
         )}
     </div>

@@ -986,7 +986,8 @@ export function validateGuestLimits(room, selection) {
     };
   }
 
-  if (children > room?.MaxChildren) {
+  // if (children > room?.MaxChildren) {
+  if (getOccupancyChildren(selection) > room?.MaxChildren) {
     return {
       ok: false,
       message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}`,

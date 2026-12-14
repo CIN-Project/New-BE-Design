@@ -414,7 +414,8 @@ export function GuestDetailsForm({ onComplete }) {
     }
 
     const isChildLimitExceeded = (rooms || []).some(
-      (room) => room.children > room.maxChildren,
+      // (room) => room.children > room.maxChildren,
+      (room) => getOccupancyChildren(room) > room.maxChildren,
     );
 
     if (isChildLimitExceeded) {
