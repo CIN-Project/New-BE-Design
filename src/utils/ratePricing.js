@@ -1,3 +1,4 @@
+import { splitGuests } from "./guestRules.js";
 
 export function normalizeRateName(rateName = "") {
   return rateName.trim().replace(/\s+/g, " ").toLowerCase();
@@ -249,31 +250,48 @@ export function computeRoomSurcharge(selectedRoomEntry) {
   return { extraChildren, extraAdultCharge, extraChildRoomCharge, extraChildSaving };
 }
 
-export function validateGuestLimits(room, selection) {
-  const adults = selection?.adults || 0;
-  const children = selection?.children || 0;
+// export function validateGuestLimits(room, selection) {
+//   const adults = selection?.adults || 0;
+//   const children = selection?.children || 0;
+
+//   if (adults + children > room?.MaxGuest) {
+//     return {
+//       ok: false,
+//       message: `A maximum of ${room?.MaxGuest} guests are allowed in ${room?.RoomName}`,
+//     };
+//   }
+
+//   if (adults > room?.MaxAdult) {
+//     return {
+//       ok: false,
+//       message: `A maximum of ${room?.MaxAdult} adults are allowed in ${room?.RoomName}`,
+//     };
+//   }
+
+//   if (children > room?.MaxChildren) {
+//     return {
+//       ok: false,
+//       message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}`,
+//     };
+//   }
+
+//   return { ok: true };
+// }
+
+export function validateGuestLimits(room, selection, rule) {
+  const eff = splitGuests(selection || {}, rule);
+  const adults = eff.adults || 0;
+  const children = eff.children || 0;
 
   if (adults + children > room?.MaxGuest) {
-    return {
-      ok: false,
-      message: `A maximum of ${room?.MaxGuest} guests are allowed in ${room?.RoomName}`,
-    };
+    return { ok: false, message: `A maximum of ${room?.MaxGuest} guests are allowed in ${room?.RoomName}` };
   }
-
   if (adults > room?.MaxAdult) {
-    return {
-      ok: false,
-      message: `A maximum of ${room?.MaxAdult} adults are allowed in ${room?.RoomName}`,
-    };
+    return { ok: false, message: `A maximum of ${room?.MaxAdult} adults are allowed in ${room?.RoomName}` };
   }
-
   if (children > room?.MaxChildren) {
-    return {
-      ok: false,
-      message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}`,
-    };
+    return { ok: false, message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}` };
   }
-
   return { ok: true };
 }
 
