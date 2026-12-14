@@ -24,7 +24,6 @@ import { LoyaltyUnlockModal } from "../../Auth/LoyaltyUnlockModal.js";
 import { Button } from "../../shared/Button.js";
 import { ImageSlider } from "../../shared/ImageSlider.js";
 import "./StayStep.css";
-import { getFreeChildRule, splitGuests } from "../../../utils/guestRules.js";
 
 /**
  * StayStep — wizard step 1: room + rate-plan selection.
@@ -2074,13 +2073,7 @@ export function StayStep({ onRoomsSelected }) {
     const adults = activeSlot.adults ?? 1;
     const children = activeSlot.children ?? 0;
 
-    // const guestCheck = validateGuestLimits(room, { adults, children });
-
-    const guestCheck = validateGuestLimits(
-      room,
-      { adults, children, childAges: activeSlot.childAges },
-      getFreeChildRule(selectedPropertyId),
-    );
+    const guestCheck = validateGuestLimits(room, { adults, children });
 
     if (!guestCheck.ok) {
       toast.error(guestCheck.message);
@@ -2250,59 +2243,38 @@ export function StayStep({ onRoomsSelected }) {
   // why an extra, too-small room could show up here that real Amritara
   // never lists at all for the same search. `emptyRoom`/`maxAdultsInRoom`/
   // `maxAdultsOnly` names match the real source directly.
-  // const emptyRoom = (selectedRoom || []).find((r) => !r?.roomId);
-  // const maxAdultsInRoom = emptyRoom
-  //   ? (emptyRoom.adults || 0) + (emptyRoom.children || 0)
-  //   : (selectedRoom || []).reduce(
-  //     (max, r) =>
-  //       r.adults > max ? (r.adults || 0) + (r.children || 0) : max,
-  //     0,
-  //   );
-  // const maxAdultsOnly = emptyRoom
-  //   ? emptyRoom.adults || 0
-  //   : (selectedRoom || []).reduce(
-  //     (max, r) => (r.adults > max ? r.adults : max),
-  //     0,
-  //   );
-
-  // // Copied via [...] before filtering/sorting since `filteredRooms` here may
-  // // otherwise be the exact same array reference as component state —
-  // // mutating it in place (e.g. via .sort()) would mutate state directly.
-  // //
-  // // Real Amritara's fallback-to-unfiltered-list (~4810-4818) only fires when
-  // // NO room at all survived the name/rate-availability filter one stage
-  // // earlier (this package's `filteredRooms` being empty, which already
-  // // routes to the "no rooms" error state above rather than reaching this
-  // // code) — it does NOT fall back to showing oversized/undersized rooms just
-  // // because the guest-capacity filter alone empties an already-non-empty
-  // // list. In that case real shows nothing (isSoldOutProp), matching this
-  // // package's existing empty-state message below.
-  // const rooms = [...(filteredRooms || [])].filter(
-  //   (room) =>
-  //     Number(room?.MaxGuest) >= maxAdultsInRoom &&
-  //     Number(room?.MaxAdult) >= maxAdultsOnly,
-  // );
-
-  const freeRule = getFreeChildRule(selectedPropertyId);
-  const eff = (r) => splitGuests(r || {}, freeRule);
-
   const emptyRoom = (selectedRoom || []).find((r) => !r?.roomId);
   const maxAdultsInRoom = emptyRoom
-    ? eff(emptyRoom).adults + eff(emptyRoom).children
-    : (selectedRoom || []).reduce((max, r) => {
-      const e = eff(r);
-      return e.adults > max ? e.adults + e.children : max;
-    }, 0);
+    ? (emptyRoom.adults || 0) + (emptyRoom.children || 0)
+    : (selectedRoom || []).reduce(
+      (max, r) =>
+        r.adults > max ? (r.adults || 0) + (r.children || 0) : max,
+      0,
+    );
   const maxAdultsOnly = emptyRoom
-    ? eff(emptyRoom).adults
-    : (selectedRoom || []).reduce((max, r) => Math.max(max, eff(r).adults), 0);
+    ? emptyRoom.adults || 0
+    : (selectedRoom || []).reduce(
+      (max, r) => (r.adults > max ? r.adults : max),
+      0,
+    );
 
+  // Copied via [...] before filtering/sorting since `filteredRooms` here may
+  // otherwise be the exact same array reference as component state —
+  // mutating it in place (e.g. via .sort()) would mutate state directly.
+  //
+  // Real Amritara's fallback-to-unfiltered-list (~4810-4818) only fires when
+  // NO room at all survived the name/rate-availability filter one stage
+  // earlier (this package's `filteredRooms` being empty, which already
+  // routes to the "no rooms" error state above rather than reaching this
+  // code) — it does NOT fall back to showing oversized/undersized rooms just
+  // because the guest-capacity filter alone empties an already-non-empty
+  // list. In that case real shows nothing (isSoldOutProp), matching this
+  // package's existing empty-state message below.
   const rooms = [...(filteredRooms || [])].filter(
     (room) =>
       Number(room?.MaxGuest) >= maxAdultsInRoom &&
       Number(room?.MaxAdult) >= maxAdultsOnly,
   );
-
 
   // Real's price-ascending sort (~4801-4804) as the primary tie-break, plus
   // its "target room on top" rule (~4796-4799) — now backed by pinnedRoomId

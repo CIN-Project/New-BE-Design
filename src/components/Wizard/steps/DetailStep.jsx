@@ -21,7 +21,6 @@ import { postBookingWidged } from "../../../api/tracking.js";
 import { redirectToPayU } from "../../../utils/payu.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import "./DetailStep.css";
-import { getFreeChildRule, splitGuests } from "../../../utils/guestRules.js";
 
 const TITLE_OPTIONS = ["Mr", "Mrs", "Ms", "Dr"];
 const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65"];
@@ -352,9 +351,6 @@ export function GuestDetailsForm({ onComplete }) {
 
   const proceedToPay = (rooms) => {
 
-      const freeRule = getFreeChildRule(selectedPropertyId);
-  const eff = (room) => splitGuests(room || {}, freeRule);
-  
     // Modify Dates (DateRangeModal.jsx) commits check-in/check-out together
     // in one atomic setSelectedDates(start, end) call ONLY once a full
     // range is picked — but the guest can also just close the modal (X/
@@ -388,14 +384,9 @@ export function GuestDetailsForm({ onComplete }) {
       return "One or more room(s) are out of stock.";
     }
 
-    // const isGuestLimitExceeded = (rooms || []).some(
-    //   (room) => (room.adults || 0) + (room.children || 0) > room.maxGuest,
-    // );
-
-    const isGuestLimitExceeded = (rooms || []).some((room) => {
-      const e = eff(room);
-      return e.adults + e.children > room.maxGuest;
-    });
+    const isGuestLimitExceeded = (rooms || []).some(
+      (room) => (room.adults || 0) + (room.children || 0) > room.maxGuest,
+    );
 
     if (isGuestLimitExceeded) {
       toast.error(
@@ -404,11 +395,9 @@ export function GuestDetailsForm({ onComplete }) {
       return "Selected guests are greater than the max guest allowed in one or more rooms";
     }
 
-    // const isAdultLimitExceeded = (rooms || []).some(
-    //   (room) => room.adults > room.maxAdult,
-    // );
-
-    const isAdultLimitExceeded = (rooms || []).some((room) => eff(room).adults > room.maxAdult);
+    const isAdultLimitExceeded = (rooms || []).some(
+      (room) => room.adults > room.maxAdult,
+    );
 
     if (isAdultLimitExceeded) {
       toast.error(
@@ -417,11 +406,9 @@ export function GuestDetailsForm({ onComplete }) {
       return "Selected adults are greater than the max adults allowed in one or more rooms";
     }
 
-    // const isChildLimitExceeded = (rooms || []).some(
-    //   (room) => room.children > room.maxChildren,
-    // );
-
-    const isChildLimitExceeded = (rooms || []).some((room) => eff(room).children > room.maxChildren);
+    const isChildLimitExceeded = (rooms || []).some(
+      (room) => room.children > room.maxChildren,
+    );
 
     if (isChildLimitExceeded) {
       toast.error(
