@@ -13,10 +13,9 @@ import { useStayContext } from "../../context/StayContext.js";
  */
 export function GuestsModal({ isOpen, onClose }) {
   const search = useSearchContext();
-  const { selectedRoom, propertyChildAge } = useStayContext();
+  const { selectedRoom, propertyChildAge, propertyInfantAge } = useStayContext();
 
   const { selectedPropertyId } = search;
-  const freeRule = getFreeChildRule(selectedPropertyId);
 
   // Position-matched to searchRooms, same index pairing DetailStep.jsx uses
   // between searchRooms and selectedRoom — a slot with no room picked yet
@@ -54,6 +53,7 @@ export function GuestsModal({ isOpen, onClose }) {
         onUpdateGuests={search.updateSearchRoomGuests}
         onUpdateChildAge={search.updateChildAge}
         maxChildAge={propertyChildAge}
+        infantAge={propertyInfantAge}
       />
       <div className="be-modal-footer">
         <button type="button" className="be-btn-done" onClick={onClose}>

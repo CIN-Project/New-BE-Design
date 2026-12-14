@@ -11,6 +11,7 @@ export function GuestsField({
   onUpdateChildAge,
   minChildAge,
   maxChildAge,
+  infantAge,
   isOpen,
   onToggle,
   onDone,
@@ -43,6 +44,7 @@ export function GuestsField({
               onUpdateChildAge={onUpdateChildAge}
               minChildAge={minChildAge}
               maxChildAge={maxChildAge}
+              infantAge={infantAge}
             />
           </div>
           <div className="be-modal-footer">

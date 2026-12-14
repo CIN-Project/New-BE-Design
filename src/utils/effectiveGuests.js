@@ -38,3 +38,23 @@ export function getEffectiveRoom(room, childAgeLimit) {
 export function getEffectiveRooms(rooms, childAgeLimit) {
   return (rooms || []).map((r) => getEffectiveRoom(r, childAgeLimit));
 }
+/** True when this child's age is within the property's InfantAge (free child). */
+export function isFreeInfantAge(age, infantAge) {
+  if (age === "" || age == null) return false;
+  const l = Number(infantAge);
+  return Number.isFinite(l) && l > 0 && Number(age) <= l;
+}
+
+/**
+ * Children that COUNT toward the room's MaxGuest: a child at or under the
+ * property's InfantAge (STAAH PropertyData.InfantAge) is free and does not
+ * take a guest slot. `selection` = { children, childAges, infantAge }.
+ * Falls back to the raw children count when childAges isn't populated.
+ */
+export function getOccupancyChildren(selection) {
+  const children = selection?.children || 0;
+  const ages = selection?.childAges;
+  if (!Array.isArray(ages)) return children;
+  const free = ages.filter((a) => isFreeInfantAge(a, selection?.infantAge)).length;
+  return Math.max(0, children - free);
+}

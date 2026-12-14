@@ -64,7 +64,7 @@ export function SearchBar({
   const config = useConfig();
   const search = useSearchContext();
   const cart = useCartContext();
-  const { setActiveRoomSlotIndex, setSelectedRoom, propertyChildAge } =
+  const { setActiveRoomSlotIndex, setSelectedRoom, propertyChildAge, propertyInfantAge } =
     useStayContext();
 
   const properties = config.properties || [];
@@ -694,6 +694,7 @@ export function SearchBar({
           onUpdateGuests={search.updateSearchRoomGuests}
           onUpdateChildAge={search.updateChildAge}
           maxChildAge={propertyChildAge}
+          infantAge={propertyInfantAge}
           isOpen={showGuestsModal}
           onToggle={() => openOnly(setShowGuestsModal, 350)}
           onDone={() => {
