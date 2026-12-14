@@ -1272,6 +1272,7 @@ export function StayStep({ onRoomsSelected }) {
     setSelectedPropertyState,
     setSelectedPropertyPostalCode,
     utmSource,
+    hasMissingChildAges
   } = useSearchContext();
   const { promoCodeContext } = useCartContext();
   const {
@@ -2079,6 +2080,10 @@ export function StayStep({ onRoomsSelected }) {
 
   const handleSelectStandard = (room, mapping, rate, savings) => {
     if (!activeSlot) return;
+    if (hasMissingChildAges()) {
+      toast.error("Please select age for every child.");
+      return;
+    }
     const adults = activeSlot.adults ?? 1;
     const children = activeSlot.children ?? 0;
 
@@ -2122,6 +2127,10 @@ export function StayStep({ onRoomsSelected }) {
     standardRate,
   ) => {
     if (!activeSlot) return;
+    if (hasMissingChildAges()) {
+      toast.error("Please select age for every child.");
+      return;
+    }
     const adults = activeSlot.adults ?? 1;
     const children = activeSlot.children ?? 0;
 
