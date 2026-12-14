@@ -2259,7 +2259,11 @@ export function StayStep({ onRoomsSelected }) {
   // why an extra, too-small room could show up here that real Amritara
   // never lists at all for the same search. `emptyRoom`/`maxAdultsInRoom`/
   // `maxAdultsOnly` names match the real source directly.
-  const emptyRoom = (selectedRoom || []).find((r) => !r?.roomId);
+  // const emptyRoom = (selectedRoom || []).find((r) => !r?.roomId);
+  // Filter by the slot currently being viewed (its own guests), not by the
+  // first empty slot or the biggest party across all slots.
+  const emptyRoom =
+    activeSlotEntry || (selectedRoom || []).find((r) => !r?.roomId);
   const maxAdultsInRoom = emptyRoom
     ? (emptyRoom.adults || 0) + getOccupancyChildren(emptyRoom)
     : (selectedRoom || []).reduce(
