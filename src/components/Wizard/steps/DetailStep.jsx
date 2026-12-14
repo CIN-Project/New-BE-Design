@@ -238,7 +238,11 @@ export function GuestDetailsForm({ onComplete }) {
           ? Math.round(amount / unitPrice)
           : selectedEarlyCheckinSlot?.hours;
       if (!(quantity > 0)) return others;
-      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity }];
+      // The guest arrives early exactly once, on the check-in day — a single event for the whole
+      // stay, never a per-night one, regardless of how the hotel's own STAAH add-on is configured
+      // (Type "R"/per-night here duplicated this add-on, and its ₹2,000 quoted price, onto every
+      // night of a multi-night stay instead of charging it once — see addonPricing.js).
+      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity, oneTimeCharge: true }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot]);

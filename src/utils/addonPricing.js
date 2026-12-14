@@ -52,10 +52,13 @@ export function addonLines(addon, adults, children) {
  * addonAmountTotal and addonTaxTotal together (as it does a room's base and tax).
  */
 export function addonStayCharge(addon, { adults, children, nights }) {
-  // A locked mandatoryHeadcountAddon entry (see AddOnsStep.jsx) is a single event for the whole stay
-  // (e.g. Bawa Udaipur's New Year's Eve gala dinner) — charged once regardless of how many nights were
-  // booked, even if the hotel's own STAAH add-on happens to be configured Type "R" (per-night).
-  const times = addon?.locked ? 1 : addon?.Type === "R" ? nights : 1;
+  // A locked mandatoryHeadcountAddon entry (see AddOnsStep.jsx) or an early-check-in entry (see
+  // DetailStep.jsx) is a single event for the whole stay — Bawa Udaipur's New Year's Eve gala dinner,
+  // or the guest arriving early on check-in day — charged once regardless of how many nights were
+  // booked, even if the hotel's own STAAH add-on happens to be configured Type "R" (per-night). A
+  // 2-night stay with a Type "R" early-check-in add-on was otherwise charged (and sent to STAAH) twice.
+  const isOneTime = addon?.locked || addon?.oneTimeCharge;
+  const times = isOneTime ? 1 : addon?.Type === "R" ? nights : 1;
   return addonLines(addon, adults, children).reduce(
     (acc, [, rate, units]) => {
       const afterTax = Number(rate.amountAfterTax) || 0;
@@ -94,7 +97,7 @@ export function roomNightAddons(selectedAddOns, { roomIndex, nightIndex, adults,
     .filter(
       (addon) =>
         (addon?.roomIndex ?? 0) === roomIndex &&
-        ((addon?.Type === "R" && !addon?.locked) || nightIndex === 0),
+        ((addon?.Type === "R" && !addon?.locked && !addon?.oneTimeCharge) || nightIndex === 0),
     )
     .map((addon) => {
       const sections = {};
