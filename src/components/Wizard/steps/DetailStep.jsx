@@ -2594,6 +2594,50 @@ export function GuestDetailsForm({ onComplete }) {
         form_of_payment: stagingMode,
       };
 
+      // ---- DEBUG: child-as-child check (baad me hata dena) ----
+      try {
+        const stahPayload = JSON.parse(finalRequestData2.ReservationJson);
+        const backendPayload = JSON.parse(finalRequestData2.BookingDetailsJson);
+
+        console.log(
+          "[DEBUG] UI rooms (raw):",
+          JSON.stringify(
+            (rawSearchRooms || []).map((r) => ({
+              adults: r.adults,
+              children: r.children,
+              childAges: r.childAges,
+            })),
+          ),
+        );
+        console.log(
+          "[DEBUG] Pricing rooms (effective):",
+          JSON.stringify(
+            (searchRooms || []).map((r) => ({
+              adults: r.adults,
+              children: r.children,
+              childAges: r.childAges,
+            })),
+          ),
+        );
+        console.log(
+          "[DEBUG] STAAH GuestCount:",
+          JSON.stringify(
+            stahPayload?.reservations?.reservation?.[0]?.roomrates?.map?.(
+              (rr) => rr.GuestCount,
+            ) ?? stahPayload,
+            null,
+            2,
+          ),
+        );
+        console.log(
+          "[DEBUG] Backend selectedRoom:",
+          JSON.stringify(backendPayload.selectedRoom, null, 2),
+        );
+      } catch (e) {
+        console.error("[DEBUG] payload log failed", e);
+      }
+      // ---- /DEBUG ----
+
       console.log(
         `[PAYMENT-FLOW] DetailStep.jsx: calling postPaymentRequest (${stagingMode === "pay_later" ? "/api/th-payment-request2" : "/api/th-payment-request"})`,
         { reservationId, amount: finalRequestData2.amount, formOfPayment },
