@@ -78,10 +78,10 @@ export function SearchBar({
   // dropdown.
   const ghaMatch = search.isGhaLocked
     ? properties.filter(
-        (p) =>
-          (p.staahPropertyId ?? p.propertyId ?? p.id) ===
-          search.selectedPropertyId,
-      )
+      (p) =>
+        (p.staahPropertyId ?? p.propertyId ?? p.id) ===
+        search.selectedPropertyId,
+    )
     : null;
   const destinationProperties =
     ghaMatch && ghaMatch.length > 0 ? ghaMatch : properties;
@@ -436,16 +436,30 @@ export function SearchBar({
     // "Modify Dates"/"Modify Guests", without touching this Search button)
     // by repricing in place instead of clearing — those are two genuinely
     // different guest actions with two different expected outcomes.
+    // setSelectedRoom((prev) =>
+    //   (prev || []).map((slot) => ({
+    //     id: slot.id,
+    //     adults: slot.adults,
+    //     children: slot.children,
+    //     roomId: "",
+    //     roomName: "",
+    //     roomImage: null,
+    //   })),
+    // );
+
     setSelectedRoom((prev) =>
       (prev || []).map((slot) => ({
         id: slot.id,
         adults: slot.adults,
         children: slot.children,
+        childAges: slot.childAges,
+        infantAge: propertyInfantAge,
         roomId: "",
         roomName: "",
         roomImage: null,
       })),
     );
+
     setActiveRoomSlotIndex(0);
     // Collapse back to the short summary card on mobile once a search runs
     // — staying expanded would leave the full field form pinned open over
