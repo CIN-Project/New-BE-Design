@@ -1751,8 +1751,8 @@ export function GuestDetailsForm({ onComplete }) {
   // Child older than the property's ChildAge (API) is sent/priced as an adult;
   // rawSearchRooms (what the UI shows) is only used to save/restore state.
   const searchRooms = useMemo(
-    () => getEffectiveRooms(rawSearchRooms, stay.propertyChildAge),
-    [rawSearchRooms, stay.propertyChildAge],
+    () => getEffectiveRooms(rawSearchRooms, stay.propertyInfantAge),
+    [rawSearchRooms, stay.propertyInfantAge],
   );
   const { user } = useBookingEngineAuth();
   const [isDayUseTimePickerOpen, setIsDayUseTimePickerOpen] = useState(false);

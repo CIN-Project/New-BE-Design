@@ -141,12 +141,12 @@ import { useStayContext } from "../context/StayContext.js";
  */
 export function useSyncSelectedRoomsWithSearch() {
   const { searchRooms: rawSearchRooms } = useSearchContext();
-  const { selectedRoom, setSelectedRoom, propertyInfantAge, propertyChildAge } =
+  const { selectedRoom, setSelectedRoom, propertyInfantAge } =
     useStayContext();
   // Child older than the property's ChildAge (API) is counted as an adult.
   const searchRooms = useMemo(
-    () => getEffectiveRooms(rawSearchRooms, propertyChildAge),
-    [rawSearchRooms, propertyChildAge],
+    () => getEffectiveRooms(rawSearchRooms, propertyInfantAge),
+    [rawSearchRooms, propertyInfantAge],
   );
 
   const searchRoomsKey = (searchRooms || [])
