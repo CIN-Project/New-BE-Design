@@ -297,7 +297,9 @@ export function GuestsPicker({
 
   // Ages above the property's ChildAge stay selectable (child stays child in UI,
   // but is priced/sent as adult). Display range only; real threshold = maxChildAge (API).
-  const ageDropdownMax = Math.max(maxChildAge, 17);
+  // const ageDropdownMax = Math.max(maxChildAge, 17);
+
+  const ageDropdownMax = maxChildAge;
 
   const handleIncrement = (room, field, max) => {
     const atLimit = max != null && room[field] >= max;
