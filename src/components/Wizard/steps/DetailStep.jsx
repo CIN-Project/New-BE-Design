@@ -649,7 +649,9 @@
 //       );
 
 //       const selectedRoomSummary = (selectedRoom || []).map((room, index) => {
-//         const searchRoom = (searchRooms || [])[index];
+//         // Backend gets the guests exactly as picked in the UI (child stays
+//         // a child) — the over-age -> adult conversion is for pricing only.
+//         const searchRoom = (rawSearchRooms || [])[index] ?? (searchRooms || [])[index];
 //         return {
 //           roomName: room?.roomName,
 //           roomId: room?.roomId,
@@ -662,6 +664,13 @@
 
 //       const roomPayload = (selectedRoom || []).map((room, index) => {
 //         const searchRoom = (searchRooms || [])[index];
+//         // Raw (UI) guests for STAAH / backend: a child older than InfantAge
+//         // is still sent as a CHILD with his real age. `searchRoom` above
+//         // (effective: over-age child counted as adult) is used for pricing only.
+//         const rawRoom = (rawSearchRooms || [])[index];
+//         const payloadAdults = rawRoom?.adults ?? searchRoom?.adults ?? room?.applicableAdult ?? 1;
+//         const payloadChildren = rawRoom?.children ?? searchRoom?.children ?? room?.applicableChild ?? 0;
+//         const payloadChildAges = rawRoom?.childAges ?? searchRoom?.childAges;
 //         const adults = searchRoom?.adults ?? room?.applicableAdult ?? 1;
 //         const children = searchRoom?.children ?? room?.applicableChild ?? 0;
 //         const surcharge = surchargeByRoomId.get(room?.roomId) || {};
@@ -813,11 +822,11 @@
 //           // PRICING, STAAH's own GuestCount still wants the true ages for
 //           // every child in the room).
 //           GuestCount: [
-//             { AgeQualifyingCode: "10", Count: String(adults) },
+//             { AgeQualifyingCode: "10", Count: String(payloadAdults) },
 //             {
 //               AgeQualifyingCode: "8",
-//               Count: String(children),
-//               GuestDetails: (childAges || [])
+//               Count: String(payloadChildren),
+//               GuestDetails: (payloadChildAges || [])
 //                 .filter((age) => age !== "")
 //                 .map((age) => ({ Age: Number(age) })),
 //             },
@@ -952,6 +961,50 @@
 //           .join(", "),
 //         form_of_payment: stagingMode,
 //       };
+
+//       // ---- DEBUG: child-as-child check (baad me hata dena) ----
+//       try {
+//         const stahPayload = JSON.parse(finalRequestData2.ReservationJson);
+//         const backendPayload = JSON.parse(finalRequestData2.BookingDetailsJson);
+
+//         console.log(
+//           "[DEBUG] UI rooms (raw):",
+//           JSON.stringify(
+//             (rawSearchRooms || []).map((r) => ({
+//               adults: r.adults,
+//               children: r.children,
+//               childAges: r.childAges,
+//             })),
+//           ),
+//         );
+//         console.log(
+//           "[DEBUG] Pricing rooms (effective):",
+//           JSON.stringify(
+//             (searchRooms || []).map((r) => ({
+//               adults: r.adults,
+//               children: r.children,
+//               childAges: r.childAges,
+//             })),
+//           ),
+//         );
+//         console.log(
+//           "[DEBUG] STAAH GuestCount:",
+//           JSON.stringify(
+//             stahPayload?.reservations?.reservation?.[0]?.roomrates?.map?.(
+//               (rr) => rr.GuestCount,
+//             ) ?? stahPayload,
+//             null,
+//             2,
+//           ),
+//         );
+//         console.log(
+//           "[DEBUG] Backend selectedRoom:",
+//           JSON.stringify(backendPayload.selectedRoom, null, 2),
+//         );
+//       } catch (e) {
+//         console.error("[DEBUG] payload log failed", e);
+//       }
+//       // ---- /DEBUG ----
 
 //       console.log(
 //         `[PAYMENT-FLOW] DetailStep.jsx: calling postPaymentRequest (${stagingMode === "pay_later" ? "/api/th-payment-request2" : "/api/th-payment-request"})`,
@@ -1630,6 +1683,22 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -1650,6 +1719,7 @@ import {
 import { computeStayTotals, getRoomNightlyBreakdown } from "../../../utils/ratePricing.js";
 import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.js";
 import { formatIsoDate } from "../../../utils/date.js";
+import { syncRoomsToUrl } from "../../../utils/syncRoomsToUrl.js";
 import { postBookingWidged } from "../../../api/tracking.js";
 import { redirectToPayU } from "../../../utils/payu.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
@@ -2775,6 +2845,10 @@ export function GuestDetailsForm({ onComplete }) {
           savedAt: Date.now(),
         }),
       );
+      // Keep ?rooms= in the URL in sync with ALL rooms the guest picked, so
+      // the host's URL hydration after Back-from-gateway doesn't reset
+      // searchRooms to the stale (usually 1-room) value from first landing.
+      syncRoomsToUrl(rawSearchRooms);
 
       const resolvedKeyData =
         keyData || (config.tokenDbKey ? `dbKey=${config.tokenDbKey}` : "");
