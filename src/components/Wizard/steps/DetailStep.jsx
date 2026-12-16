@@ -124,8 +124,8 @@ export function GuestDetailsForm({ onComplete }) {
   // Child older than the property's ChildAge (API) is sent/priced as an adult;
   // rawSearchRooms (what the UI shows) is only used to save/restore state.
   const searchRooms = useMemo(
-    () => getEffectiveRooms(rawSearchRooms, stay.propertyInfantAge),
-    [rawSearchRooms, stay.propertyInfantAge],
+    () => getEffectiveRooms(rawSearchRooms, stay.propertyChildAge),
+    [rawSearchRooms, stay.propertyChildAge],
   );
   const { user } = useBookingEngineAuth();
   const [isDayUseTimePickerOpen, setIsDayUseTimePickerOpen] = useState(false);
@@ -660,6 +660,19 @@ export function GuestDetailsForm({ onComplete }) {
           roomPackage: room?.roomPackage,
           adults: searchRoom?.adults ?? room?.applicableAdult ?? 1,
           children: searchRoom?.children ?? room?.applicableChild ?? 0,
+          childAges: Array.isArray(searchRoom?.childAges) ? searchRoom.childAges : [],
+          infantAge: room?.infantAge ?? 0,
+          extraChild: (roomSurcharges?.[index] ?? surchargeByRoomId.get(room?.roomId) ?? {}).extraChildren || 0,
+          extraChildCharge: Math.round((roomSurcharges?.[index] ?? surchargeByRoomId.get(room?.roomId) ?? {}).extraChildRoomCharge || 0),
+          extraAdultCharge: Math.round((roomSurcharges?.[index] ?? surchargeByRoomId.get(room?.roomId) ?? {}).extraAdultCharge || 0),
+          extraChildRatePerNight: dateRange.map((date) => {
+            const ec = room?.packageRateList?.[date]?.ExtraChildRate;
+            return {
+              date,
+              rateBeforeTax: ec?.RateBeforeTax ?? "0.00",
+              rateAfterTax: ec?.RateAfterTax ?? "0.00",
+            };
+          }),
         };
       });
 
@@ -674,7 +687,8 @@ export function GuestDetailsForm({ onComplete }) {
         const payloadChildAges = rawRoom?.childAges ?? searchRoom?.childAges;
         const adults = searchRoom?.adults ?? room?.applicableAdult ?? 1;
         const children = searchRoom?.children ?? room?.applicableChild ?? 0;
-        const surcharge = surchargeByRoomId.get(room?.roomId) || {};
+        // const surcharge = surchargeByRoomId.get(room?.roomId) || {};
+        const surcharge = roomSurcharges?.[index] ?? surchargeByRoomId.get(room?.roomId) ?? {};
         const extraAdultCount =
           room?.maxAdult != null && adults > room.maxAdult
             ? adults - room.maxAdult
@@ -768,8 +782,19 @@ export function GuestDetailsForm({ onComplete }) {
               : Number(room?.roomRateWithTax) || 0;
             console.log("Prem dateAmountAfterTax", dateAmountAfterTax, nightEntry, room?.roomRateWithTax)
 
-            roomWiseTotal += dateAmountAfterTax + (extraChild > 0
-              ? extraChild * Math.round(room?.childRate || 0) : 0);
+            // roomWiseTotal += dateAmountAfterTax + (extraChild > 0
+            //   ? extraChild * Math.round(room?.childRate || 0) : 0);
+
+            const extraChildCount = surcharge.extraChildren || 0;
+            const childPreTax = Math.round(
+              Number(room?.packageRateList?.[date]?.ExtraChildRate?.RateBeforeTax) ||
+              (extraChildCount > 0
+                ? (surcharge.extraChildRoomCharge || 0) / extraChildCount / (nights || 1)
+                : 0),
+            );
+            roomWiseTotal += dateAmountAfterTax + extraChildCount * childPreTax;
+
+
             return {
               date,
               rate_id: room?.rateId,
@@ -788,10 +813,15 @@ export function GuestDetailsForm({ onComplete }) {
                 // see ratePricing.js's buildRoomSelection), not the
                 // multi-night, tax-exclusive surcharge.extraChildRoomCharge
                 // used for the actual billed total below.
+                // extraChildRate:
+                //   extraChild > 0
+                //     ? String(extraChild * Math.round(room?.childRate || 0))
+                //     : "0",children: searchRoom?.children ?? room?.applicableChild ?? 0,
+
+
                 extraChildRate:
-                  extraChild > 0
-                    ? String(extraChild * Math.round(room?.childRate || 0))
-                    : "0",
+                  extraChildCount > 0 ? String(extraChildCount * childPreTax) : "0",
+
               },
               fees: [],
               Addons: index === 0 && dateIndex === 0 ? mappedAddons : [],

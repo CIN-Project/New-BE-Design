@@ -1290,7 +1290,8 @@ export function StayStep({ onRoomsSelected }) {
     activeRoomSlotIndex: currentRoomIndex,
     setActiveRoomSlotIndex: setCurrentRoomIndex,
     setIsRatesRefreshing,
-    propertyInfantAge,
+        propertyInfantAge,
+    propertyChildAge,
     setPropertyChildAge,
     setPropertyInfantAge,
   } = useStayContext();
@@ -1300,8 +1301,8 @@ export function StayStep({ onRoomsSelected }) {
   // copy used for rates/selection: a child older than the property's
   // ChildAge (from the API) is counted as an adult here.
   const searchRooms = useMemo(
-    () => getEffectiveRooms(rawSearchRooms, propertyInfantAge),
-    [rawSearchRooms, propertyInfantAge],
+    () => getEffectiveRooms(rawSearchRooms, propertyChildAge),
+    [rawSearchRooms, propertyChildAge],
   );
 
   const [loading, setLoading] = useState(false);

@@ -284,11 +284,13 @@ export function useRepriceSelectedRooms() {
     setSelectedRoom,
     setIsRatesRefreshing,
     propertyInfantAge,
+    propertyChildAge
+
   } = useStayContext();
   // Child older than the property's ChildAge (API) is priced as an adult.
   const searchRooms = useMemo(
-    () => getEffectiveRooms(rawSearchRooms, propertyInfantAge),
-    [rawSearchRooms, propertyInfantAge],
+    () => getEffectiveRooms(rawSearchRooms, propertyChildAge),
+    [rawSearchRooms, propertyChildAge],
   );
   const { promoCodeContext } = useCartContext();
 
