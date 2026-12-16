@@ -342,18 +342,24 @@ export function AddOnsStep() {
       setSelectedAddOns(kept);
       return;
     }
-    const totals = kept.reduce(
-      (acc, addon) => {
-        const room = rooms[addon.roomIndex ?? 0] || {};
-        const { amount, tax } = addonStayCharge(addon, {
-          adults: room.adults ?? 1,
-          children: room.children ?? 0,
-          nights: numberOfDays,
-        });
-        return { amount: acc.amount + amount, tax: acc.tax + tax };
-      },
-      { amount: 0, tax: 0 },
-    );
+    // A foldIntoRoomRate add-on (DetailStep.jsx's early check-in) is charged through its own room's
+    // rate instead of as a separate add-on line (see utils/ratePricing.js's getRoomNightlyBreakdown
+    // doc comment — GST-slab correctness) — left out here so computeStayTotals doesn't double-count
+    // it via both addonAmountTotal/addonTaxTotal AND the room-rate fold-in.
+    const totals = kept
+      .filter((addon) => !addon.foldIntoRoomRate)
+      .reduce(
+        (acc, addon) => {
+          const room = rooms[addon.roomIndex ?? 0] || {};
+          const { amount, tax } = addonStayCharge(addon, {
+            adults: room.adults ?? 1,
+            children: room.children ?? 0,
+            nights: numberOfDays,
+          });
+          return { amount: acc.amount + amount, tax: acc.tax + tax };
+        },
+        { amount: 0, tax: 0 },
+      );
     setAddonAmountTotal(totals.amount);
     setAddonTaxTotal(totals.tax);
     // eslint-disable-next-line react-hooks/exhaustive-deps

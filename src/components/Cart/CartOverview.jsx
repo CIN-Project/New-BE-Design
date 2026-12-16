@@ -184,6 +184,7 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     selectedRoom,
     selectedStartDate,
     selectedEndDate,
+    selectedAddOns,
     addonAmountTotal,
     addonTaxTotal,
   });
