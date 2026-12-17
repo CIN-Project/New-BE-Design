@@ -39,11 +39,11 @@ export function verifyToken(config, respTokenKey) {
  * Live inventory/rate check for a property (used at search time).
  * Signature payload matches Filterbar.js ~1657-1661: JSON.stringify(propertyId).
  */
-export function getInventory(
+export async function getInventory(
   config,
   { propertyId, fromDate, toDate, guId, promoCodeContext },
 ) {
-  return staahSignedRequest(
+  const data = await staahSignedRequest(
     config,
     "/api/cin-api/inventory",
     {
@@ -55,6 +55,22 @@ export function getInventory(
     },
     { signaturePayload: JSON.stringify(propertyId) },
   );
+  // config.transformInventory: lets the site adjust the live rates before the engine uses them
+  // (room cards, cart, repricing and the payment amount all read this one response).
+  if (typeof config?.transformInventory !== "function") return data;
+  try {
+    return (
+      config.transformInventory(data, {
+        propertyId,
+        fromDate,
+        toDate,
+        promoCode: promoCodeContext || "",
+      }) ?? data
+    );
+  } catch (err) {
+    console.error("[booking-engine-new] config.transformInventory failed; using the live rates.", err);
+    return data;
+  }
 }
 
 // Filterbar.js's day-use calendar rate call is a hardcoded ABSOLUTE URL —

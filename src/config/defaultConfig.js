@@ -132,5 +132,11 @@ export const defaultConfig = {
   // push its own GTM/GA4/Meta events. null (default) = no calls. See utils/analytics.js.
   onAnalyticsEvent: null,
 
+  // (inventoryResponse, { propertyId, fromDate, toDate, promoCode }) => inventoryResponse: adjusts
+  // the live STAAH rates (/api/cin-api/inventory) before the engine prices anything from them, e.g.
+  // a rate-match price. Return the response (changed or not). A throwing function is logged and
+  // the live rates are used. Default null (rates used as they come).
+  transformInventory: null,
+
   debug: false,
 };
