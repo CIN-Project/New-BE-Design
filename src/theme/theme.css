@@ -60,9 +60,9 @@
 
 
 /* Hide Pay Later (desktop + mobile) and the "OR" separators */
-.cart-pay-later-btn,
+/* .cart-pay-later-btn,
 .cart-pay-divider,
 .be-mobile-pay-later-btn,
 .be-mobile-pay-divider {
   display: none !important;
-}
+} */

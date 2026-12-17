@@ -2845,7 +2845,7 @@ export function GuestDetailsForm({ onComplete }) {
             },
           },
           cancellationPolicyState: stay.cancellationPolicyState || "",
-          termsAndConditions: "",
+          termsAndConditions: "_",
           // Restored back into SearchContext on both the pay-now-gated
           // mount fallback and "Back to Cart" (Wizard.jsx) — without this,
           // a day-use booking that bounces off STAAH came back looking
