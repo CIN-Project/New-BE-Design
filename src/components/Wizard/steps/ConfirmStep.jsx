@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useConfig } from "../../../config/configContext.js";
 import { verifyToken } from "../../../api/rates.js";
@@ -12,6 +12,7 @@ import {
   redirectToPayment,
 } from "../../../api/payment.js";
 import { postBookingWidged } from "../../../api/tracking.js";
+import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import "./ConfirmStep.css";
 
@@ -106,6 +107,33 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
   // (matches SearchBar.jsx's own Toaster portal, same reasoning).
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // config.onAnalyticsEvent: report the final result once per reservation
+  // (reservationStatus is set from two places: the confirm call's result and
+  // its catch). No guest personal details are sent — only booking facts.
+  const analyticsSentRef = useRef(null);
+  useEffect(() => {
+    if (reservationStatus !== "success" && reservationStatus !== "failed") return;
+    const reservationId = responseJson?.reservation_id || "";
+    const key = `${reservationId}:${reservationStatus}`;
+    if (analyticsSentRef.current === key) return;
+    analyticsSentRef.current = key;
+    const rooms = bookingData?.selectedRoom || [];
+    emitAnalyticsEvent(config, "booking_complete", {
+      status: reservationStatus,
+      reservationId,
+      amount: parseFloat(responseJson?.amount) || 0,
+      currency: responseJson?.currency || "INR",
+      paymentMethod: formOfPayment || "",
+      propertyId: bookingData?.selectedPropertyId || bookingData?.propertyId || "",
+      propertyName: bookingData?.property?.PropertyName || "",
+      checkIn: String(bookingData?.selectedStartDate || "").slice(0, 10),
+      checkOut: String(bookingData?.selectedEndDate || "").slice(0, 10),
+      ...guestTotals(rooms),
+      roomNames: rooms.map((r) => r?.roomName).filter(Boolean),
+      rateNames: rooms.map((r) => r?.roomPackage).filter(Boolean),
+    });
+  }, [reservationStatus, responseJson, bookingData, formOfPayment, config]);
 
   // Ported from real Amritara_New_NextJs: pressing Back from the STAAH
   // payment page lands on a small full-screen "Payment Unsuccessful"-style

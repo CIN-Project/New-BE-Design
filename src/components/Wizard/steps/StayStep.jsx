@@ -10,6 +10,8 @@ import { useBookingEngineAuth } from "../../../context/AuthContext.js";
 import { getRoomsRates, getInventory } from "../../../api/rates.js";
 import { addPromoMemberRates, fetchPromoMemberInventory } from "../../../utils/promoMemberRates.js";
 import { postBookingWidged } from "../../../api/tracking.js";
+import { emitAnalyticsEvent, guestTotals, roomMinRate } from "../../../utils/analytics.js";
+import { decodeBase64 } from "../../../utils/base64.js";
 import {
   normalizeRateName,
   getGuestRateFromObp,
@@ -1458,6 +1460,28 @@ export function StayStep({ onRoomsSelected }) {
       ...extra,
     });
   };
+
+  // config.onAnalyticsEvent (see utils/analytics.js) — same common search
+  // fields as trackCta above, plus whatever the event adds.
+  const trackAnalytics = (name, extra = {}) => {
+    if (typeof config?.onAnalyticsEvent !== "function") return;
+    let promoCode = "";
+    try {
+      promoCode = promoCodeContext ? decodeBase64(promoCodeContext) : "";
+    } catch {
+      promoCode = "";
+    }
+    emitAnalyticsEvent(config, name, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName || rateResponse?.PropertyData?.PropertyName || "",
+      checkIn: checkInParam,
+      checkOut: checkOutParam,
+      ...guestTotals(selectedRoom),
+      promoCode,
+      isDayUse: Boolean(isDayUse),
+      ...extra,
+    });
+  };
   // Includes adults/children, not just id — a guest-count edit on an
   // EXISTING room slot (no add/remove) must also re-trigger the sync effect
   // below. This used to key off ids alone, so bumping "Children" in the
@@ -1974,6 +1998,14 @@ export function StayStep({ onRoomsSelected }) {
             apiMessage: "Success",
             roomsName: availableRooms.map((r) => r?.RoomName).filter(Boolean).join(", "),
           });
+          const minRates = availableRooms.map(roomMinRate).filter((r) => r > 0);
+          trackAnalytics("view_property", {
+            propertyName:
+              selectedPropertyName || property?.PropertyData?.PropertyName || "",
+            minRate: minRates.length ? Math.min(...minRates) : 0,
+            rackRate: parseFloat(availableRooms[0]?.RackRate) || 0,
+            roomCount: availableRooms.length,
+          });
         }
       }
 
@@ -2156,6 +2188,21 @@ export function StayStep({ onRoomsSelected }) {
       roomsName: selection?.roomName,
       packageName: selection?.roomPackage,
       isCartOpen: true,
+    });
+    const rateContent = (rateResponse?.RateData || []).find(
+      (r) => r?.RateId === selection?.rateId,
+    );
+    trackAnalytics("select_rate", {
+      ...guestTotals(updated),
+      roomId: selection?.roomId,
+      roomName: selection?.roomName,
+      rateId: selection?.rateId,
+      rateName: selection?.roomPackage || "",
+      rateDisplayName: rateContent?.MappingDisplayName || selection?.roomPackage || "",
+      price: Number(selection?.packageRate) || 0,
+      priceWithTax: Number(selection?.roomRateWithTax) || 0,
+      isMemberRate: Boolean(selection?.isMemberRate),
+      slotIndex: (updated || []).findIndex((r) => r?.id === slotId),
     });
 
     return updated;
@@ -2560,6 +2607,11 @@ export function StayStep({ onRoomsSelected }) {
                 if (!expandedRoomIds.has(room.RoomId)) {
                   trackCta("Select Room", {
                     roomsName: room?.RoomName,
+                  });
+                  trackAnalytics("view_room_rates", {
+                    roomId: room?.RoomId,
+                    roomName: room?.RoomName,
+                    minRate: roomMinRate(room),
                   });
                 }
                 toggleExpand(room.RoomId);

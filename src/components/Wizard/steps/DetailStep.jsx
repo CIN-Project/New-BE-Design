@@ -20,6 +20,7 @@ import { getOrCreateSessionId, setCtaCustomerId } from "../../../utils/session.j
 import { formatIsoDate } from "../../../utils/date.js";
 import { realRateId, resolveMemberPromoCode } from "../../../utils/promoMemberRates.js";
 import { postBookingWidged } from "../../../api/tracking.js";
+import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
 import { getEarlyCheckinOptions } from "../../../api/rates.js";
@@ -739,6 +740,25 @@ export function GuestDetailsForm({ onComplete }) {
             config.defaultMemberPromoCode ||
             ""
           : "";
+
+      // config.onAnalyticsEvent. Only the guest's own promo code — never the
+      // hidden member promo (config.memberPromoCode) resolved above.
+      emitAnalyticsEvent(config, "begin_payment", {
+        propertyId: selectedPropertyId,
+        propertyName: selectedPropertyName || "",
+        checkIn: formatIsoDate(selectedStartDate),
+        checkOut: formatIsoDate(selectedEndDate),
+        ...guestTotals(selectedRoom),
+        promoCode: promoCodeContext ? atob(promoCodeContext) : "",
+        paymentMethod: formOfPayment === "pay_later" ? "pay_later" : "pay_now",
+        reservationId,
+        value: Math.round(Number(grandTotal) || 0),
+        tax: Math.round(Number(totalTaxAmount) || 0),
+        nights,
+        roomNames: (selectedRoom || []).map((r) => r?.roomName).filter(Boolean),
+        rateNames: (selectedRoom || []).map((r) => r?.roomPackage).filter(Boolean),
+        isMemberRate: (selectedRoom || []).some((r) => r?.isMemberRate),
+      });
 
       const dateRange = getDateRange(selectedStartDate, selectedEndDate);
 

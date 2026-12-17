@@ -126,6 +126,11 @@ export const defaultConfig = {
   voucherHomeUrl: undefined,
   // true = voucher popup ka backdrop white + blur (peeche ka page hide), false = purana dark backdrop.
   voucherWhiteBlurBackdrop: false,
-  
+
+  // Booking-funnel analytics: a function (name, data) => void called at each funnel step (search,
+  // view_property, view_room_rates, select_rate, begin_payment, booking_complete), so the site can
+  // push its own GTM/GA4/Meta events. null (default) = no calls. See utils/analytics.js.
+  onAnalyticsEvent: null,
+
   debug: false,
 };

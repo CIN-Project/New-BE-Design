@@ -14,6 +14,7 @@ import { PromoField } from "./PromoField.js";
 import { useCalendarRates } from "../../hooks/useCalendarRates.js";
 import { resolveExternalRedirectUrl } from "../../utils/externalRedirect.js";
 import { postBookingWidged } from "../../api/tracking.js";
+import { emitAnalyticsEvent, guestTotals } from "../../utils/analytics.js";
 import { encodeBase64 } from "../../utils/base64.js";
 import { formatIsoDate } from "../../utils/date.js";
 import "./SearchBar.css";
@@ -428,6 +429,15 @@ export function SearchBar({
     // payload ~2210-2230), so the same values are sent here; without them the
     // beacon went out with empty dates and "0" guests.
     const rooms = search.searchRooms || [];
+    emitAnalyticsEvent(config, "search", {
+      propertyId: search.selectedPropertyId,
+      propertyName: search.selectedPropertyName || "",
+      checkIn: formatIsoDate(search.selectedStartDate),
+      checkOut: formatIsoDate(search.selectedEndDate),
+      ...guestTotals(rooms),
+      promoCode: promoCodeInput.trim(),
+      isDayUse: Boolean(search.isDayUse),
+    });
     postBookingWidged(config, {
       ctaName: "Search Click",
       propertyId: search.selectedPropertyId,
