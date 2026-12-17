@@ -43,28 +43,11 @@ export async function staahSignedRequest(
     body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
   });
 
-  // if (!res.ok) {
-  //   const err = new Error(`STAAH request failed: ${path} (${res.status})`);
-  //   err.status = res.status;
-  //   throw err;
-  // }
   if (!res.ok) {
-    let bodyText = "";
-    try { bodyText = await res.text(); } catch { }
-    console.error("[STAAH-ERROR]", {
-      path,
-      status: res.status,
-      statusText: res.statusText,
-      server: res.headers.get("server"),
-      contentType: res.headers.get("content-type"),
-      body: bodyText,
-    });
     const err = new Error(`STAAH request failed: ${path} (${res.status})`);
     err.status = res.status;
-    err.body = bodyText;
     throw err;
   }
-
   return res.json();
 }
 
