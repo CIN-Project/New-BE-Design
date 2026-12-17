@@ -1,3 +1,4 @@
+// import { getEffectiveRoom, getOccupancyChildren } from "./effectiveGuests.js";
 
 // export function normalizeRateName(rateName = "") {
 //   return rateName.trim().replace(/\s+/g, " ").toLowerCase();
@@ -250,10 +251,11 @@
 // }
 
 // export function validateGuestLimits(room, selection) {
+//     const selection = getEffectiveRoom(rawSelection, rawSelection?.infantAge);
 //   const adults = selection?.adults || 0;
 //   const children = selection?.children || 0;
 
-//   if (adults + children > room?.MaxGuest) {
+//   if (adults + getOccupancyChildren(selection) > room?.MaxGuest) {
 //     return {
 //       ok: false,
 //       message: `A maximum of ${room?.MaxGuest} guests are allowed in ${room?.RoomName}`,
@@ -267,7 +269,8 @@
 //     };
 //   }
 
-//   if (children > room?.MaxChildren) {
+//   // if (children > room?.MaxChildren) {
+//   if (getOccupancyChildren(selection) > room?.MaxChildren) {
 //     return {
 //       ok: false,
 //       message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}`,
@@ -716,7 +719,7 @@
 
 
 
-import { getOccupancyChildren } from "./effectiveGuests.js";
+import { exceedsChildLimit, getOccupancyChildren } from "./effectiveGuests.js";
 
 export function normalizeRateName(rateName = "") {
   return rateName.trim().replace(/\s+/g, " ").toLowerCase();
@@ -987,7 +990,7 @@ export function validateGuestLimits(room, selection) {
   }
 
   // if (children > room?.MaxChildren) {
-  if (getOccupancyChildren(selection) > room?.MaxChildren) {
+  if (exceedsChildLimit(selection, room?.MaxChildren, room?.MaxAdult)) {
     return {
       ok: false,
       message: `A maximum of ${room?.MaxChildren} children are allowed in ${room?.RoomName}`,
