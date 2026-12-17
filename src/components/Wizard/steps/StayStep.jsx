@@ -27,6 +27,7 @@ import { formatIsoDate } from "../../../utils/date.js";
 import { LoyaltyUnlockModal } from "../../Auth/LoyaltyUnlockModal.js";
 import { Button } from "../../shared/Button.js";
 import { ImageSlider } from "../../shared/ImageSlider.js";
+import { isDayUseCutoffPassed } from "../../../utils/dayUseCutoff.js";
 import "./StayStep.css";
 
 /**
@@ -1499,17 +1500,13 @@ export function StayStep({ onRoomsSelected }) {
   const nights = calcNights(selectedStartDate, selectedEndDate);
   // config.dayUseSameDayCutoffHour: a Day Use search for today, at/after that hour, shows every room
   // as Sold Out (checked each render, so changing the date or switching to Overnight clears it).
+  // "Today" and the hour are India Standard Time (utils/dayUseCutoff), not the guest's device clock.
   const dayUseCutoffHour = config?.dayUseSameDayCutoffHour;
-  const dayUseCutoffPassed = (() => {
-    if (!isDayUse || dayUseCutoffHour == null || !selectedStartDate) return false;
-    const now = new Date();
-    const start = new Date(selectedStartDate);
-    const isToday =
-      start.getFullYear() === now.getFullYear() &&
-      start.getMonth() === now.getMonth() &&
-      start.getDate() === now.getDate();
-    return isToday && now.getHours() >= Number(dayUseCutoffHour);
-  })();
+  const dayUseCutoffPassed = isDayUseCutoffPassed({
+    cutoffHour: dayUseCutoffHour,
+    isDayUse,
+    startDate: selectedStartDate,
+  });
 
   // Keep StayContext's `selectedRoom` array (one entry per booked room slot)
   // in sync with SearchContext's `searchRooms` by id — adding a fresh empty

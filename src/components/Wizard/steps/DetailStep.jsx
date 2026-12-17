@@ -25,6 +25,7 @@ import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
 import { getEarlyCheckinOptions } from "../../../api/rates.js";
 import { normalizeEarlyCheckinOptions } from "../../../utils/earlyCheckin.js";
+import { dayUseCutoffMessage, isDayUseCutoffPassed } from "../../../utils/dayUseCutoff.js";
 import "./DetailStep.css";
 
 const TITLE_OPTIONS = ["Mr", "Mrs", "Ms", "Dr"];
@@ -625,6 +626,19 @@ export function GuestDetailsForm({ onComplete }) {
       `[PAYMENT-FLOW] DetailStep.jsx: handleSubmit (${formOfPayment === "pay_later" ? "Pay Later" : "Pay Now"} clicked)`,
       { selectedPropertyId, payLaterViaGateway },
     );
+    // Same-day Day Use cut-off (config.dayUseSameDayCutoffHour), checked again here in IST: a room
+    // picked before the cut-off can't be booked after it (tab left open, slow checkout).
+    if (
+      isDayUseCutoffPassed({
+        cutoffHour: config?.dayUseSameDayCutoffHour,
+        isDayUse,
+        startDate: selectedStartDate,
+      })
+    ) {
+      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — same-day Day Use cut-off passed (IST)");
+      toast.error(dayUseCutoffMessage(config?.dayUseSameDayCutoffHour));
+      return;
+    }
     const proceedResult = proceedToPay(selectedRoom);
     if (proceedResult !== "success") {
       console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — proceedToPay check failed (room/guest mismatch)");
