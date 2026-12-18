@@ -1,5 +1,6 @@
 import { getOrCreateSessionId, getCtaCustomerId } from "../utils/session.js";
 import { getDeviceInfo, getCachedPublicIp } from "../utils/clientInfo.js";
+import { getStoredAttribution, resolveBookingChannel } from "../utils/attribution.js";
 
 /**
  * Fire-and-forget CTA/lifecycle tracking beacon — ported from Filterbar.js's
@@ -89,6 +90,20 @@ export async function postBookingWidged(config, params = {}) {
   const ip = await getCachedPublicIp();
   const { deviceName, deviceType } = getDeviceInfo();
   const ctaCustomerId = getCtaCustomerId();
+  const storedAttr = getStoredAttribution();
+  const resolvedUtmSource = params.utmSource || storedAttr.utmSource || "";
+  const resolvedUtmMedium = params.utmMedium || storedAttr.utmMedium || "";
+  const resolvedUtmCampaign = params.utmCampaign || storedAttr.utmCampaign || "";
+  const resolvedTrafficSource = params.source || storedAttr.source || "";
+  const resolvedBookingChannel =
+    params.bookingChannel ||
+    resolveBookingChannel({
+      utmSource: resolvedUtmSource,
+      utmMedium: resolvedUtmMedium,
+      source: resolvedTrafficSource,
+      gclid: storedAttr.gclid,
+      fbclid: storedAttr.fbclid,
+    });
 
   const payload = {
     ctaName: params.ctaName || "",
@@ -118,9 +133,13 @@ export async function postBookingWidged(config, params = {}) {
     ApiMessage: params.apiMessage || "",
     CustomerGuid: params.customerGuid || ctaCustomerId,
     WebsiteGuid: ctaCustomerId,
-    Utm_source: params.utmSource || "",
-    ChainName: "",
-    ChainId: 0,
+    Utm_source: resolvedUtmSource,
+    Utm_medium: resolvedUtmMedium,
+    Utm_campaign: resolvedUtmCampaign,
+    TrafficSource: resolvedTrafficSource,
+    BookingChannel: resolvedBookingChannel,
+    ChainName: config?.chainName || "",
+    ChainId: Number(config?.chainId) || 0,
     LowestRate: 0.0,
     SearchRate: 0.0,
     IsRateMatch: "N",

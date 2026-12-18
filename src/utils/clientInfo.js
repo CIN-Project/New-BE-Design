@@ -47,13 +47,38 @@ export function getDeviceInfo() {
   };
 }
 
+async function fetchIpWithTimeout(url, timeoutMs = 1800) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!res.ok) return "";
+    const data = await res.json();
+    return data?.ip ? String(data.ip).trim() : "";
+  } catch {
+    return "";
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function getCachedPublicIp() {
   if (typeof window === "undefined") return Promise.resolve("");
   if (!cachedIpPromise) {
-    cachedIpPromise = fetch("https://api64.ipify.org?format=json")
-      .then((res) => res.json())
-      .then((data) => data?.ip || "")
-      .catch(() => "");
+    // Run IPv4 (api.ipify.org, best for SQL GeoIPv4Ranges) and api64.ipify.org
+    // in parallel with a strict 1.5s cap so checkout / Pay Now can NEVER stall
+    // even if a guest's network or CSP blocks external IP lookups.
+    cachedIpPromise = (async () => {
+      const [ipv4, ip64] = await Promise.all([
+        fetchIpWithTimeout("https://api.ipify.org?format=json", 1500),
+        fetchIpWithTimeout("https://api64.ipify.org?format=json", 1500),
+      ]);
+      const resolved = ipv4 || ip64 || "";
+      if (!resolved) {
+        cachedIpPromise = null;
+      }
+      return resolved;
+    })();
   }
   return cachedIpPromise;
 }

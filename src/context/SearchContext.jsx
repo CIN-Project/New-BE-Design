@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { createDomainContext } from "./createDomainContext.js";
 import { useConfig } from "../config/configContext.js";
+import { captureAttributionFromWindow } from "../utils/attribution.js";
 
 const initialState = {
   selectedPropertyId: null,
@@ -101,6 +103,9 @@ function defaultStayDates() {
 
 export function SearchProvider({ children }) {
   const config = useConfig();
+  useEffect(() => {
+    captureAttributionFromWindow();
+  }, []);
   return (
     <Provider
       initialState={{

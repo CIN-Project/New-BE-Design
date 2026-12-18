@@ -1,4 +1,5 @@
 import { decodeBase64 } from "./base64.js";
+import { captureAttributionFromSearchParams } from "./attribution.js";
 
 /**
  * Ported from real Amritara's FormContext.js (~33-140) — resolves a Google
@@ -40,9 +41,19 @@ import { decodeBase64 } from "./base64.js";
  *   adults: string,
  *   children: string,
  *   utmSource: string,
+ *   utmMedium: string,
+ *   utmCampaign: string,
+ *   source: string,
+ *   bookingChannel: string,
  * } | null}
  */
 export function resolveGhaDeepLink(searchParams, properties) {
+  // Persist campaign / GHA / Google Free Booking Link parameters immediately
+  // into sessionStorage + cookie BEFORE the strict deep-link gate so even if
+  // an optional query param is omitted or the guest navigates across pages,
+  // channel attribution is never dropped.
+  const capturedAttr = captureAttributionFromSearchParams(searchParams);
+
   const getParam = (...keys) => {
     for (const key of keys) {
       const value = searchParams.get(key);
@@ -70,17 +81,9 @@ export function resolveGhaDeepLink(searchParams, properties) {
     // ~45, is only "is this a GHA link", not "is it a complete one"; a
     // pid-only link still fails this presence check on `utm_source`).
     utmSource,
-    // `source` and `utm_campaign` are validated but never actually read
-    // again past this point, in real Amritara too (FormContext.js's own
-    // requiredParams collects both, only to feed the same presence check
-    // below — their values never resurface anywhere downstream there
-    // either). Kept as a required-but-unused gate for parity: a GHA feed
-    // template missing either of these is exactly as malformed as one
-    // missing pid or a date, and should fail the same way.
     source: getParam("source"),
     utmCampaign: getParam("utm_campaign"),
   };
-  console.log("[booking-engine-new] GHA deep-link params:", required);
   const missing = Object.entries(required)
     .filter(([, v]) => v === null || v === "")
     .map(([k]) => k);
@@ -120,5 +123,9 @@ export function resolveGhaDeepLink(searchParams, properties) {
     adults: required.adults,
     children: required.children,
     utmSource,
+    utmMedium: capturedAttr.utmMedium || getParam("utm_medium") || "",
+    utmCampaign: capturedAttr.utmCampaign || required.utmCampaign || "",
+    source: capturedAttr.source || required.source || "",
+    bookingChannel: capturedAttr.bookingChannel || "GHA",
   };
 }

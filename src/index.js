@@ -26,5 +26,11 @@ export * as paymentApi from "./api/payment.js";
 export * as authApi from "./api/auth.js";
 
 export { resolveGhaDeepLink } from "./utils/ghaDeepLink.js";
+export {
+  captureAttributionFromWindow,
+  captureAttributionFromSearchParams,
+  getStoredAttribution,
+  resolveBookingChannel,
+} from "./utils/attribution.js";
 export { postBookingWidged } from "./api/tracking.js";
 export { verifyVoiceBotInventoryAndPay } from "./utils/voiceBot.js";

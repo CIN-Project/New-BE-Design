@@ -22,6 +22,7 @@ import { realRateId, resolveMemberPromoCode } from "../../../utils/promoMemberRa
 import { postBookingWidged } from "../../../api/tracking.js";
 import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
+import { getStoredAttribution, resolveBookingChannel } from "../../../utils/attribution.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
 import { getEarlyCheckinOptions } from "../../../api/rates.js";
 import { normalizeEarlyCheckinOptions } from "../../../utils/earlyCheckin.js";
@@ -240,10 +241,6 @@ export function GuestDetailsForm({ onComplete }) {
           ? Math.round(amount / unitPrice)
           : selectedEarlyCheckinSlot?.hours;
       if (!(quantity > 0)) return others;
-      // The guest arrives early exactly once, on the check-in day — a single event for the whole
-      // stay, never a per-night one, regardless of how the hotel's own STAAH add-on is configured
-      // (Type "R"/per-night here duplicated this add-on, and its ₹2,000 quoted price, onto every
-      // night of a multi-night stay instead of charging it once — see addonPricing.js).
       return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity, oneTimeCharge: true }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -626,7 +623,7 @@ export function GuestDetailsForm({ onComplete }) {
       `[PAYMENT-FLOW] DetailStep.jsx: handleSubmit (${formOfPayment === "pay_later" ? "Pay Later" : "Pay Now"} clicked)`,
       { selectedPropertyId, payLaterViaGateway },
     );
-    // Same-day Day Use cut-off (config.dayUseSameDayCutoffHour), checked again here in IST: a room
+     // Same-day Day Use cut-off (config.dayUseSameDayCutoffHour), checked again here in IST: a room
     // picked before the cut-off can't be booked after it (tab left open, slow checkout).
     if (
       isDayUseCutoffPassed({
@@ -754,7 +751,6 @@ export function GuestDetailsForm({ onComplete }) {
             config.defaultMemberPromoCode ||
             ""
           : "";
-
       // config.onAnalyticsEvent. Only the guest's own promo code — never the
       // hidden member promo (config.memberPromoCode) resolved above.
       emitAnalyticsEvent(config, "begin_payment", {
@@ -976,6 +972,26 @@ export function GuestDetailsForm({ onComplete }) {
         };
       });
 
+      const storedAttr = getStoredAttribution();
+      const resolvedUtmSource = utmSource || storedAttr.utmSource || "";
+      const resolvedBookingChannel = resolveBookingChannel({
+        utmSource: resolvedUtmSource,
+        utmMedium: storedAttr.utmMedium,
+        source: storedAttr.source,
+        gclid: storedAttr.gclid,
+        fbclid: storedAttr.fbclid,
+      });
+      // SAFETY: STAAH's reservation API strictly expects "" or "GoogleListing".
+      // Never forward non-GHA UTM values (e.g. instagram/email/newsletter) to STAAH;
+      // full UTM/channel details are stored separately in CIN's BookingDetailsJson.
+      const staahUtmSource =
+        utmSource === "GoogleListing" ||
+        resolvedUtmSource.toLowerCase() === "googlelisting" ||
+        resolvedBookingChannel === "GHA" ||
+        resolvedBookingChannel === "GHA_Free"
+          ? "GoogleListing"
+          : "";
+
       const payload = {
         PropertyId: selectedPropertyId?.toString(),
         reservations: {
@@ -984,12 +1000,10 @@ export function GuestDetailsForm({ onComplete }) {
               reservation_datetime: new Date().toISOString().split("T")[0],
               reservation_id: reservationId,
               DayuseBooking: isDayUse ? true : false,
-              // Matches real Amritara's DetailStep.js (~903) — empty string
-              // for every ordinary booking, only ever populated when this
-              // search originated from a resolved GHA deep-link (see
-              // utils/ghaDeepLink.js), so STAAH can attribute commission
-              // back to Google Hotel Ads for that reservation.
-              utm_source: utmSource || "",
+              // Matches real Amritara's DetailStep.js (~903) — strictly "" or
+              // "GoogleListing", preserving GHA attribution even across page
+              // navigation without ever passing unexpected values to STAAH.
+              utm_source: staahUtmSource,
               commissionamount: "0.00",
               deposit: formOfPayment === "pay_later"? "0" : grandTotal.toString(),
               totalamountaftertax: grandTotal.toString(),
@@ -1060,6 +1074,13 @@ export function GuestDetailsForm({ onComplete }) {
             : formatIsoDate(selectedEndDate),
           promoCode: promoCodeContext,
           sessionId: bookingSessionId,
+          utm_source: resolvedUtmSource,
+          utm_medium: storedAttr.utmMedium || "",
+          utm_campaign: storedAttr.utmCampaign || "",
+          source: storedAttr.source || "",
+          gclid: storedAttr.gclid || "",
+          fbclid: storedAttr.fbclid || "",
+          bookingChannel: resolvedBookingChannel,
           property: {
             PropertyName: selectedPropertyName,
             Address: {
@@ -1206,7 +1227,8 @@ export function GuestDetailsForm({ onComplete }) {
           // exactly the "Try Again just goes to the home page" bug.
           selectedPropertyId,
           selectedCityId,
-          utmSource,
+          utmSource: resolvedUtmSource,
+          bookingChannel: resolvedBookingChannel,
           formOfPayment,
           keyData: finalKeyData,
           reservationPayload: payload,
