@@ -713,34 +713,16 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
           throw new Error("Could not generate a new reservation ID.");
         }
 
-        const updatedReservationJson = JSON.parse(
-          JSON.stringify(reservationJsonSrc),
+        // The new id goes into every reservation entry and replaces any other copy of the old id,
+        // whatever shape verify-token echoed the reservation in (it's been seen without the
+        // reservations.reservation[0] nesting, and the old id then stayed inside ReservationJSON).
+        const oldReservationId =
+          responseJson?.reservation_id || bookingData?.reservationId || "";
+        const updatedReservationJson = withRetryReservationId(
+          reservationJsonSrc,
+          newReservationId,
+          oldReservationId,
         );
-        // Amritara's own reservationJson always has this exact
-        // reservations.reservation[0] nesting (it's STAAH's XML-mirroring
-        // shape) — this app's verify-token response has been observed NOT
-        // to carry that same nesting (reservations existed but .reservation
-        // did not, throwing "Cannot read properties of undefined" and
-        // silently killing the retry right after generateReservationId
-        // succeeded). Falling back to a top-level reservation_id instead of
-        // crashing when the expected nesting isn't there.
-        const reservationList =
-          updatedReservationJson?.reservations?.reservation;
-        if (Array.isArray(reservationList) && reservationList[0]) {
-          reservationList[0].reservation_id = newReservationId;
-          reservationList[0].reservation_datetime = new Date()
-            .toISOString()
-            .split("T")[0];
-        } else {
-          console.warn(
-            "[booking-engine-new] retry: reservationJson missing the expected reservations.reservation[0] shape — setting reservation_id at the top level instead. Actual reservationJson:",
-            updatedReservationJson,
-          );
-          updatedReservationJson.reservation_id = newReservationId;
-          updatedReservationJson.reservation_datetime = new Date()
-            .toISOString()
-            .split("T")[0];
-        }
 
         const propertyName = bookingDetailsSrc?.property?.PropertyName || "";
         const propertyTel = bookingDetailsSrc?.property?.Address?.Phone || "";
@@ -813,6 +795,12 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
           );
         }
 
+        persistRetryBooking({
+          reservationId: newReservationId,
+          reservationPayload: updatedReservationJson,
+          finalRequestData2,
+        });
+
         const paramvalues = JSON.stringify({
           property_id: propertyId,
           property_name: propertyName,
@@ -858,19 +846,18 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
         config,
         fallbackPropertyId,
       );
-      const newReservationId =
-        newReservationResp?.reservation_id || bookingData.reservationId;
+      // A retry needs its own reservation id (reusing the failed attempt's one booked the retry under
+      // the same number as the failed attempt), so it stops here if none could be generated.
+      const newReservationId = newReservationResp?.reservation_id;
+      if (!newReservationId) {
+        throw new Error("Could not generate a new reservation ID.");
+      }
 
-      const oldReservation =
-        bookingData.reservationPayload.reservations.reservation[0];
-      const updatedPayload = {
-        ...bookingData.reservationPayload,
-        reservations: {
-          reservation: [
-            { ...oldReservation, reservation_id: newReservationId },
-          ],
-        },
-      };
+      const updatedPayload = withRetryReservationId(
+        bookingData.reservationPayload,
+        newReservationId,
+        bookingData.reservationId || responseJson?.reservation_id || "",
+      );
       const updatedFinalRequestData2 = {
         ...bookingData.finalRequestData2,
         reservation_id: newReservationId,
@@ -890,6 +877,12 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
           "Payment request failed. Please try again.",
         );
       }
+
+      persistRetryBooking({
+        reservationId: newReservationId,
+        reservationPayload: updatedPayload,
+        finalRequestData2: updatedFinalRequestData2,
+      });
 
       const paramvalues = JSON.stringify({
         property_id: bookingData.selectedPropertyId,
@@ -1391,6 +1384,86 @@ function SpinnerIcon() {
       <path d="M21 12a9 9 0 0 0-9-9" />
     </svg>
   );
+}
+
+// Retry ("Try Again") gives the booking a new reservation_id. Returns a copy of the reservation JSON
+// with that id in every reservation entry (reservations.reservation[*]) plus any other field holding the
+// old id (a differently shaped STAAH echo), and with today's reservation_datetime. Accepts the JSON as
+// an object or a string. Without this, a reservation shaped differently than expected kept the old id
+// nested inside it.
+function withRetryReservationId(reservationJson, newReservationId, oldReservationId) {
+  let json = reservationJson;
+  if (typeof json === "string") {
+    try {
+      json = JSON.parse(json);
+    } catch {
+      json = {};
+    }
+  }
+  json = json && typeof json === "object" ? JSON.parse(JSON.stringify(json)) : {};
+  const today = new Date().toISOString().split("T")[0];
+
+  let updatedEntry = false;
+  const list = json?.reservations?.reservation;
+  if (Array.isArray(list)) {
+    list.forEach((entry) => {
+      if (entry && typeof entry === "object") {
+        entry.reservation_id = newReservationId;
+        entry.reservation_datetime = today;
+        updatedEntry = true;
+      }
+    });
+  }
+
+  if (oldReservationId) {
+    const oldId = String(oldReservationId);
+    const replaceOldId = (node) => {
+      Object.keys(node).forEach((key) => {
+        const value = node[key];
+        if (value && typeof value === "object") replaceOldId(value);
+        else if (/reservation/i.test(key) && String(value) === oldId) node[key] = newReservationId;
+      });
+    };
+    replaceOldId(json);
+  }
+
+  if (!updatedEntry) {
+    console.warn(
+      "[booking-engine-new] retry: reservationJson missing the expected reservations.reservation[0] shape — setting reservation_id at the top level too. Actual reservationJson:",
+      json,
+    );
+    json.reservation_id = newReservationId;
+    json.reservation_datetime = today;
+  }
+  return json;
+}
+
+// Saves a retry's new reservation id into the booking DetailStep stored before the first payment
+// (be_bookingData), and drops the first attempt's stored payment response. ConfirmStep reads both when
+// the guest returns from the retried payment: BookingResponse falls back to be_bookingData's
+// reservationPayload (always, for Pay Later, whose verify-token doesn't echo the reservation), and a
+// failed verify-token falls back to be_paymentResponse. Left as they were, both still carried the OLD
+// reservation id, so the CMS recorded the new reservation number with the old id in ReservationJSON.
+function persistRetryBooking({ reservationId, reservationPayload, finalRequestData2 }) {
+  try {
+    const stored = parseBookingData(window.sessionStorage.getItem(BOOKING_DATA_KEY));
+    if (stored) {
+      window.sessionStorage.setItem(
+        BOOKING_DATA_KEY,
+        JSON.stringify({
+          ...stored,
+          reservationId,
+          reservationPayload,
+          finalRequestData2,
+          savedAt: Date.now(),
+        }),
+      );
+    }
+    window.sessionStorage.removeItem(PAYMENT_RESPONSE_KEY);
+    window.sessionStorage.removeItem("payLaterMode");
+  } catch {
+    // sessionStorage unavailable — the retry itself still goes ahead.
+  }
 }
 
 function safeSessionStorageGet(key) {
