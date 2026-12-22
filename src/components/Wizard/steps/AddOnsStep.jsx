@@ -13,6 +13,7 @@ import {
   addonPriceUnit,
   addonStayCharge,
 } from "../../../utils/addonPricing.js";
+import { addonsForStay, datedAddonNight, stayNights } from "../../../utils/datedAddons.js";
 import "./AddOnsStep.css";
 
 function formatCurrency(value) {
@@ -166,6 +167,17 @@ export function AddOnsStep() {
   // A child older than this (in whole years) counts as a full adult toward the headcount an add-on's
   // name is matched against — set directly by the hotel's own policy (Bawa Udaipur: "age > 8").
   const mandatoryHeadcountChildAdultAge = Number(config?.mandatoryHeadcountChildAdultAge ?? 8);
+  // config.mandatoryDatedAddon: add-ons named "... on <day> <month>" (e.g. Kondody's "Mandatory Gala
+  // Dinner on 31 Dec") are forced on and locked for every room whose stay covers that night, and
+  // hidden for stays that don't (utils/datedAddons.js). Priced per the add-on's own STAAH settings
+  // (per guest: adults × adult rate + children × child rate), charged once.
+  const mandatoryDatedAddonActive =
+    resolveHotelFlag(config?.mandatoryDatedAddon, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+    }) === true;
 
   const [isLoading, setIsLoading] = useState(false);
   const [activeRoom, setActiveRoom] = useState(0);
@@ -179,7 +191,13 @@ export function AddOnsStep() {
   const [drawer, setDrawer] = useState("closed"); // "closed" | "open" | "closing"
   const autoOpened = useRef(false);
   const seenRequest = useRef(addonsDrawerRequest);
-  const hasAddons = !isLoading && addonList?.length > 0;
+  // The add-ons shown for this stay (dated ones outside it are hidden, see mandatoryDatedAddon).
+  const visibleAddons = addonsForStay(addonList, {
+    datedActive: mandatoryDatedAddonActive,
+    startDate: selectedStartDate,
+    endDate: selectedEndDate,
+  });
+  const hasAddons = !isLoading && visibleAddons.length > 0;
 
   useEffect(() => {
     if (drawerMode && hasAddons && !autoOpened.current) {
@@ -289,37 +307,55 @@ export function AddOnsStep() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPropertyId]);
 
-  // Bawa Udaipur's mandatory New Year's Eve gala dinner (config.mandatoryHeadcountAddon) — forces the
-  // headcount-matched add-on onto every room and locks it (see isLocked/setQuantity below) so the
-  // guest can't remove or requantify it. A room whose effective headcount doesn't match any add-on's
-  // name is left alone rather than guessing. Runs after add-ons have loaded; off (first branch) for
-  // every hotel that doesn't set config.mandatoryHeadcountAddon, where it's a no-op every time.
+  // Mandatory add-ons, forced onto rooms and locked (see isLocked/setQuantity below) so the guest
+  // can't remove or requantify them:
+  // - config.mandatoryHeadcountAddon (Bawa Udaipur's New Year's Eve gala dinner): the add-on whose
+  //   name matches the room's effective headcount. A room whose headcount matches no add-on's name is
+  //   left alone rather than guessing.
+  // - config.mandatoryDatedAddon (Kondody's 24 Dec / 31 Dec gala dinners): every "... on <day>
+  //   <month>" add-on whose night the stay covers, on every room.
+  // Runs after add-ons have loaded; with neither option on, it only strips stale locked entries.
   useEffect(() => {
-    if (!mandatoryHeadcountAddonActive) {
-      const stripped = chosen.filter((a) => !a.locked);
-      if (stripped.length !== chosen.length) setSelectedAddOns(stripped);
-      return;
-    }
-    if (!addonList || addonList.length === 0) return;
+    const anyActive = mandatoryHeadcountAddonActive || mandatoryDatedAddonActive;
+    if (anyActive && (!addonList || addonList.length === 0)) return;
 
-    const addonByHeadcount = new Map();
-    for (const addon of addonList) {
-      const match = HEADCOUNT_ADDON_NAME_RE.exec(addon?.AddonName || "");
-      if (match) addonByHeadcount.set(Number(match[1]), addon);
-    }
+    const mandatory = [];
 
-    const mandatory = rooms
-      .map((room, index) => {
+    if (mandatoryHeadcountAddonActive) {
+      const addonByHeadcount = new Map();
+      for (const addon of addonList) {
+        const match = HEADCOUNT_ADDON_NAME_RE.exec(addon?.AddonName || "");
+        if (match) addonByHeadcount.set(Number(match[1]), addon);
+      }
+      rooms.forEach((room, index) => {
         const extraAdultChildren = (room.childAges || []).filter(
           (age) => age !== "" && Number(age) > mandatoryHeadcountChildAdultAge,
         ).length;
         const headcount = (room.adults || 0) + extraAdultChildren;
         const addon = addonByHeadcount.get(headcount);
-        return addon ? { ...addon, roomIndex: index, quantity: 1, locked: true } : null;
-      })
-      .filter(Boolean);
+        if (addon) mandatory.push({ ...addon, roomIndex: index, quantity: 1, locked: true });
+      });
+    }
 
-    const nonLocked = chosen.filter((a) => !a.locked);
+    if (mandatoryDatedAddonActive) {
+      const nights = stayNights(selectedStartDate, selectedEndDate);
+      const dated = addonList.filter((addon) => {
+        const night = datedAddonNight(addon);
+        return night !== null && nights.has(night);
+      });
+      rooms.forEach((_, index) => {
+        for (const addon of dated) {
+          if (!mandatory.some((m) => m.roomIndex === index && m.AddonId === addon.AddonId)) {
+            mandatory.push({ ...addon, roomIndex: index, quantity: 1, locked: true });
+          }
+        }
+      });
+    }
+
+    // A guest-picked entry for an add-on that is now mandatory on the same room gives way to it.
+    const nonLocked = chosen.filter(
+      (a) => !a.locked && !mandatory.some((m) => m.roomIndex === (a.roomIndex ?? 0) && m.AddonId === a.AddonId),
+    );
     const existingLocked = chosen.filter((a) => a.locked);
     const unchanged =
       mandatory.length === existingLocked.length &&
@@ -327,11 +363,12 @@ export function AddOnsStep() {
         existingLocked.some(
           (e) => (e.roomIndex ?? 0) === m.roomIndex && e.AddonId === m.AddonId && e.quantity === m.quantity,
         ),
-      );
+      ) &&
+      nonLocked.length + existingLocked.length === chosen.length;
     if (unchanged) return;
     setSelectedAddOns([...nonLocked, ...mandatory]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mandatoryHeadcountAddonActive, addonList, searchRooms]);
+  }, [mandatoryHeadcountAddonActive, mandatoryDatedAddonActive, addonList, searchRooms, selectedStartDate, selectedEndDate]);
 
   // Recompute the cart's add-on totals whenever the selection (or the
   // guest/night counts it depends on) changes. Add-ons for a room the guest
@@ -388,7 +425,7 @@ export function AddOnsStep() {
 
   if (hideAddOnsUI) return null;
 
-  if (!isLoading && (!addonList || addonList.length === 0)) {
+  if (!isLoading && visibleAddons.length === 0) {
     return null;
   }
 
@@ -410,7 +447,7 @@ export function AddOnsStep() {
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
-        ) : !isLoading && addonList.length > 1 ? (
+        ) : !isLoading && visibleAddons.length > 1 ? (
           <div className="addons-header-actions">
             <button
               type="button"
@@ -461,11 +498,12 @@ export function AddOnsStep() {
       ) : (
         <div className="addons-carousel-container">
           <div className="addons-carousel" ref={carouselRef}>
-            {addonList.map((addon) => {
+            {visibleAddons.map((addon) => {
               const quantity = quantityOf(addon);
               const maxQuantity = addonMaxQuantity(addon);
-              const unit = addonPriceUnit(addon);
               const locked = isLocked(addon);
+              // A mandatory dated add-on (mandatoryDatedAddon) is one dinner, charged once — not per night.
+              const unit = addonPriceUnit(locked && datedAddonNight(addon) ? { ...addon, Type: "" } : addon);
               const headcountMismatch = isHeadcountMismatch(addon);
               // STAAH sends the text as AddonDescription.
               const description = addon.AddonDescription || addon.Description;

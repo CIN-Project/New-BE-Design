@@ -46,6 +46,13 @@ export const defaultConfig = {
   // which date range, this applies to (unlike the other per-hotel flags above, also given the current
   // search's dates, since this one is date-scoped by nature). Also a plain boolean, as enablePayNow.
   mandatoryHeadcountAddon: false,
+  // When true (requires enableAddOns), every add-on whose name ends in "on <day> <month>" (e.g.
+  // "Mandatory Gala Dinner on 31 Dec") is forced on and locked for every room whose stay covers that
+  // night (check-in on or before it, check-out after it), and hidden for stays that don't. Priced by
+  // the add-on's own STAAH settings (per guest: adults × adult rate + children × child rate) and
+  // charged once. Built for Kondody's mandatory Christmas Eve / New Year's Eve gala dinners. Also a
+  // function ({ propertyId, propertyName, startDate, endDate }) => boolean, as mandatoryHeadcountAddon.
+  mandatoryDatedAddon: false,
   // See mandatoryHeadcountAddon — a child strictly older than this (in whole years) counts as a full
   // adult toward the headcount an add-on's name is matched against.
   mandatoryHeadcountChildAdultAge: 8,

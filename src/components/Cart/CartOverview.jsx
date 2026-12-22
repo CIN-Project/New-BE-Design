@@ -8,6 +8,7 @@ import { useConfig, resolveHotelFlag } from "../../config/configContext.js";
 import { formatDisplayDate } from "../../utils/date.js";
 import { computeStayTotals } from "../../utils/ratePricing.js";
 import { addonStayCharge } from "../../utils/addonPricing.js";
+import { addonsForStay } from "../../utils/datedAddons.js";
 import { resolvePaymentOptions } from "../../utils/paymentOptions.js";
 import { CouponComponent } from "./CouponComponent.js";
 import { DateRangeModal } from "../SearchBar/DateRangeModal.js";
@@ -112,7 +113,17 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
       endDate: selectedEndDate,
     }) === true &&
     !!config.mobileAddOnsDrawer &&
-    addonList?.length > 0;
+    addonsForStay(addonList, {
+      datedActive:
+        resolveHotelFlag(config?.mandatoryDatedAddon, {
+          propertyId: selectedPropertyId,
+          propertyName: selectedPropertyName,
+          startDate: selectedStartDate,
+          endDate: selectedEndDate,
+        }) === true,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+    }).length > 0;
   const addonsCount = (selectedAddOns || []).reduce((sum, addon) => sum + (addon.quantity || 0), 0);
 
   const [isBaseCostOpen, setIsBaseCostOpen] = useState(false);
