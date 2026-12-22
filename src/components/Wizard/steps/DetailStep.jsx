@@ -468,6 +468,24 @@ export function GuestDetailsForm({ onComplete }) {
     return "success";
   };
 
+  const cartData = () => ({
+    formData,
+    selectedStartDate,
+    selectedEndDate: isDayUse ? selectedStartDate : selectedEndDate,
+    rooms: (rawSearchRooms || []).map((r, i) => ({ ...r, roomName: selectedRoom?.[i]?.roomName })),
+    totalPrice: computeStayTotals({ selectedRoom, selectedStartDate, selectedEndDate, addonAmountTotal, addonTaxTotal }).grandTotal,
+  });
+
+  // form bhara par Pay dabaye bina chala gaya
+  useEffect(() => {
+    const onLeave = () => {
+      if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
+        config.onDroppedCart?.(cartData());
+    };
+    window.addEventListener("pagehide", onLeave);
+    return () => window.removeEventListener("pagehide", onLeave);
+  });
+
   // Most "Book Now" entry points across a consumer site (mega menu, hotel
   // cards, offers, ...) land here via a direct URL carrying propertyId/
   // propertyName only — SearchContext's phone/email/address fields are
@@ -503,6 +521,7 @@ export function GuestDetailsForm({ onComplete }) {
       if (window.sessionStorage.getItem("be_payuFailed")) {
         window.sessionStorage.removeItem("be_payuFailed");
         toast.error("Your payment was not completed. Please try again.");
+        if (!new URLSearchParams(window.location.search).get("reason")) config.onDroppedCart?.();
       }
     } catch {
       // sessionStorage unavailable — non-fatal.
@@ -567,6 +586,7 @@ export function GuestDetailsForm({ onComplete }) {
       }
       return;
     }
+    config.onContactCaptured?.(cartData());
     updateUserDetails({ ...formData });
     setIsProcessing(true);
     try {
@@ -1320,6 +1340,7 @@ export function GuestDetailsForm({ onComplete }) {
       console.error("[PAYMENT-FLOW] DetailStep.jsx: handleSubmit FAILED before reaching payment gateway", err);
       setIsProcessing(false);
       toast.error(err?.message || "Payment failed. Please try again.");
+      config.onDroppedCart?.(cartData());
       // Ported from DetailStep.js's handleSubmit catch block (~1484-1489) —
       // real gives "Load failed" its own ApiErrorCode ("1167"), distinct
       // from every other failure message ("1166").

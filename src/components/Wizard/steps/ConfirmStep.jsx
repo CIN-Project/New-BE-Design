@@ -405,6 +405,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
         });
 
         if (confirmedSuccess) {
+          config.onBookingConfirmed?.(parsedBookingData, parsedResponseJson?.reservation_id);
           // Nothing previously cleared these — a stale be_bookingData from
           // an already-completed booking would otherwise linger into a
           // guest's NEXT, unrelated visit and get misread by Wizard.jsx's
