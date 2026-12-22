@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import toast, { Toaster } from "react-hot-toast";
 import { useConfig } from "../../../config/configContext.js";
@@ -477,14 +477,32 @@ export function GuestDetailsForm({ onComplete }) {
   });
 
   // form bhara par Pay dabaye bina chala gaya
-  useEffect(() => {
-    const onLeave = () => {
-      if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
-        config.onDroppedCart?.(cartData());
-    };
-    window.addEventListener("pagehide", onLeave);
-    return () => window.removeEventListener("pagehide", onLeave);
-  });
+  // useEffect(() => {
+  //   const onLeave = () => {
+  //     if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
+  //       config.onDroppedCart?.(cartData());
+  //   };
+  //   window.addEventListener("pagehide", onLeave);
+  //   return () => window.removeEventListener("pagehide", onLeave);
+  // });
+  // form bhara par Pay dabaye bina chala gaya (tab band YA back)
+const leaveRef = useRef(null);
+const mountedRef = useRef(false);
+leaveRef.current = () => {
+  if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
+    config.onDroppedCart?.(cartData());
+};
+useEffect(() => {
+  mountedRef.current = true;
+  const onLeave = () => leaveRef.current();
+  window.addEventListener("pagehide", onLeave);
+  return () => {
+    window.removeEventListener("pagehide", onLeave);
+    mountedRef.current = false;
+    // dev (StrictMode) ke nakli unmount par na chale
+    setTimeout(() => { if (!mountedRef.current) leaveRef.current(); }, 0);
+  };
+}, []);
 
   // Most "Book Now" entry points across a consumer site (mega menu, hotel
   // cards, offers, ...) land here via a direct URL carrying propertyId/
