@@ -74,6 +74,13 @@ export const defaultConfig = {
   // the Member Rate row's "Save ₹…" (and the cart's "You Saved") is also counted off the struck-through
   // price instead of off the standard price. False keeps the Standard Rate row without it.
   showStandardRateSavings: false,
+  // When true, the room selection step marks the best available option: the single cheapest
+  // bookable rate plan (standard rate, total for the searched stay and guests) across every room
+  // shown. That rate card gets a highlighted border and a bestAvailableLabel ribbon, and its room
+  // card gets the same label beside the room name. Sold-out rooms are skipped. Off by default.
+  highlightBestAvailable: false,
+  // Text of the best-available ribbon/badge (see highlightBestAvailable).
+  bestAvailableLabel: "Best Available",
   // Links for the member login's "I agree to the Terms & Conditions and Privacy Policy" text (the
   // agreement is required before an OTP is sent and before a new member's profile is saved). Empty
   // shows the text without links.

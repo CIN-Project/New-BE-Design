@@ -1491,3 +1491,48 @@
   align-items: center;
 }
 
+
+/* ---------------------------------------------------------------------------
+   Best available option (config.highlightBestAvailable): the cheapest bookable
+   rate across every room. Its rate card gets a stronger border + glow and a
+   ribbon pill in its header; its room card gets the same label by the name.
+   --------------------------------------------------------------------------- */
+.be-rate-card-col.be-best-available {
+  border-color: var(--be-color-primary, #846836);
+  border-top-width: 4px;
+  box-shadow: 0 10px 28px rgba(132, 104, 54, 0.16);
+}
+
+.be-best-available-ribbon,
+.be-best-available-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: var(--be-color-primary, #846836);
+  color: #ffffff !important;
+  font-size: 0.6rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.be-best-available-ribbon::before,
+.be-best-available-badge::before {
+  content: "\2605"; /* ★ */
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.be-best-available-badge {
+  flex-shrink: 0;
+  margin-left: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.be-room-row-card.be-has-best-available {
+  border-color: rgba(132, 104, 54, 0.35);
+}

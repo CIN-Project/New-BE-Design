@@ -644,6 +644,7 @@ function RateCard({
   isMemberSelected,
   animating,
   user,
+  isBestAvailable = false,
 }) {
   const config = useConfig();
   const { memberMapping, memberRate, memberRatePlan } = findMemberRatePlan(
@@ -711,8 +712,18 @@ function RateCard({
     effectiveTab === "member" ? isMemberSelected : isStandardSelected;
 
   return (
-    <div className={`be-rate-card-col${isSelected ? " be-selected" : ""}`}>
+    <div
+      className={`be-rate-card-col${isSelected ? " be-selected" : ""}${
+        isBestAvailable ? " be-best-available" : ""
+      }`}
+    >
       <div className="be-rate-card-header">
+        {/* config.highlightBestAvailable: the cheapest bookable rate across all rooms */}
+        {isBestAvailable && (
+          <span className="be-best-available-ribbon">
+            {config.bestAvailableLabel || "Best Available"}
+          </span>
+        )}
         <h4 className="be-rate-card-title">
           {rate?.MappingDisplayName}
         </h4>
@@ -890,7 +901,9 @@ function RoomRow({
   onOpenDetails,
   isDayUse,
   forceSoldOut = false,
+  bestRateId = null,
 }) {
+  const config = useConfig();
   // Bookable: has inventory and isn't forced sold out (config.dayUseSameDayCutoffHour).
   const isBookable = room?.MinInventory > 0 && !forceSoldOut;
   const gridRef = useRef(null);
@@ -967,7 +980,9 @@ function RoomRow({
 
   return (
     <div
-      className={`be-room-row-card${isActiveSlotRoom ? " be-selected" : ""}`}
+      className={`be-room-row-card${isActiveSlotRoom ? " be-selected" : ""}${
+        bestRateId != null ? " be-has-best-available" : ""
+      }`}
     >
       <div className="be-room-row-top">
         <ImageSlider
@@ -982,6 +997,12 @@ function RoomRow({
           <div>
             <div className="be-room-row-header">
               <h3 className="be-room-row-name">{room?.RoomName}</h3>
+              {/* config.highlightBestAvailable: this room holds the cheapest bookable rate */}
+              {bestRateId != null && (
+                <span className="be-best-available-badge">
+                  {config.bestAvailableLabel || "Best Available"}
+                </span>
+              )}
             </div>
             <div className="be-room-row-meta">
               {sizeLabel && (
@@ -1172,6 +1193,9 @@ function RoomRow({
                         isMemberSelected={isMemberSelected}
                         animating={animatingUnlockKey === cardKey}
                         user={user}
+                        isBestAvailable={
+                          bestRateId != null && String(rate.RateId) === String(bestRateId)
+                        }
                       />
                     );
                   })}
@@ -2491,6 +2515,29 @@ export function StayStep({ onRoomsSelected }) {
   // that guard would see size 0 and force it back open — the guest could
   // never collapse it. Keying off the list itself means a genuinely new
   // search's room list still gets its own new first-room auto-expand.
+  // config.highlightBestAvailable: the single cheapest bookable option across every room shown —
+  // the standard rate plan with the lowest total for this stay and guest count (the same total
+  // each rate card displays). Sold-out rooms are skipped. null when off or nothing is bookable.
+  let bestAvailable = null;
+  if (config.highlightBestAvailable && !dayUseCutoffPassed) {
+    rooms.forEach((room) => {
+      if (!(room?.MinInventory > 0)) return;
+      getStandardRateEntries(rateResponse, room).forEach(({ rate, mapping, ratePlan }) => {
+        const total = computeRatePlanTotals(
+          ratePlan,
+          mapping,
+          activeSlot?.adults ?? 1,
+          activeSlot?.children ?? 0,
+          activeSlot?.childAges,
+          propertyInfantAge,
+        )?.totalCartValue;
+        if (total > 0 && (!bestAvailable || total < bestAvailable.total)) {
+          bestAvailable = { roomId: room.RoomId, rateId: rate.RateId, total };
+        }
+      });
+    });
+  }
+
   const roomsListKey = rooms.map((r) => r.RoomId).join(",");
   useEffect(() => {
     if (rooms.length === 0) return;
@@ -2634,6 +2681,11 @@ export function StayStep({ onRoomsSelected }) {
               user={user}
               isDayUse={isDayUse}
               forceSoldOut={dayUseCutoffPassed}
+              bestRateId={
+                bestAvailable && bestAvailable.roomId === room.RoomId
+                  ? bestAvailable.rateId
+                  : null
+              }
               onOpenDetails={setDetailsRoom}
             />
           );
