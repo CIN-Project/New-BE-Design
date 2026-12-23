@@ -23,11 +23,12 @@ export function GuestsModal({ isOpen, onClose }) {
   // here too, so GuestsPicker falls back to its generic 4/3 ceiling with no
   // message/disabling for that slot specifically.
   const roomLimits = search.searchRooms.map((_, idx) =>
-    selectedRoom?.[idx]
+    selectedRoom?.[idx]?.roomId
       ? {
           maxAdult: selectedRoom[idx].maxAdult,
           maxChildren: selectedRoom[idx].maxChildren,
-        }
+          maxGuest: selectedRoom[idx].maxGuest,
+                }
       : undefined,
   );
 

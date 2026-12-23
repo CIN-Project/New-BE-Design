@@ -77,3 +77,24 @@ export function exceedsChildLimit(selection, maxChildren, maxAdult) {
     : 0;
   return occupancyChildren > maxChildren + spareAdultSlots;
 }
+
+// Same room rules as step 1, used by the cart's "Modify Guests" popup.
+// A child whose age is not picked yet is checked as age 0, so that a child who
+// may turn out to be free can still be added.
+export function fitsRoom(room, limits, { infantAge, childAgeLimit } = {}) {
+  if (!limits) return true;
+  const effective = getEffectiveRoom(
+    {
+      ...room,
+      infantAge,
+      childAges: (room.childAges || []).map((a) => (a === "" ? 0 : a)),
+    },
+    childAgeLimit,
+  );
+  const adults = effective.adults || 0;
+  return (
+    adults <= (limits.maxAdult ?? Infinity) &&
+    adults + getOccupancyChildren(effective) <= (limits.maxGuest ?? Infinity) &&
+    !exceedsChildLimit(effective, limits.maxChildren, limits.maxAdult)
+  );
+}

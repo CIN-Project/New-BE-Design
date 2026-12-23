@@ -39,68 +39,79 @@ export function CouponComponent({ isOpen, onClose }) {
   // booking flow sends to the API, not a human-readable code.
   const [appliedCode, setAppliedCode] = useState("");
 
-  const handleApply = async () => {
-    const trimmed = code.trim();
-    if (!trimmed || isSubmitting) return;
+  // const handleApply = async () => {
+  //   const trimmed = code.trim();
+  //   if (!trimmed || isSubmitting) return;
 
-    setIsSubmitting(true);
-    setError("");
-    try {
-      const response = await verifyPromoCode(config, trimmed);
+  //   setIsSubmitting(true);
+  //   setError("");
+  //   try {
+  //     const response = await verifyPromoCode(config, trimmed);
 
-      // Ported from Filterbar.js's handlePromocodeChange (~2457-2525) —
-      // fired for both outcomes of the dedicated VerifyPromoCode endpoint.
-      // (Distinct from Amritara's separate "Invalid Promocode" ctaName,
-      // which fires from the RATE-SEARCH response's own promo rejection
-      // (errtype === "promocode") — this package's promo verification only
-      // ever goes through this one dedicated endpoint, so there's no
-      // equivalent second trigger point to wire that one from.)
-      postBookingWidged(config, {
-        ctaName: "Verify Promo Code",
-        propertyId: selectedPropertyId,
-        apiName: "VerifyPromoCode",
-        apiUrl: `${config?.cmsBaseUrl || ""}/api/booking/VerifyPromoCode`,
-        apiStatus: response?.errorCode === "0" ? "Success" : response?.errorCode,
-        apiErrorCode: response?.errorCode === "0" ? "200" : response?.errorCode,
-        apiMessage:
-          response?.errorCode === "0"
-            ? "Success"
-            : response?.message || response?.data?.message || "Invalid promo code",
-      });
+  //     // Ported from Filterbar.js's handlePromocodeChange (~2457-2525) —
+  //     // fired for both outcomes of the dedicated VerifyPromoCode endpoint.
+  //     // (Distinct from Amritara's separate "Invalid Promocode" ctaName,
+  //     // which fires from the RATE-SEARCH response's own promo rejection
+  //     // (errtype === "promocode") — this package's promo verification only
+  //     // ever goes through this one dedicated endpoint, so there's no
+  //     // equivalent second trigger point to wire that one from.)
+  //     postBookingWidged(config, {
+  //       ctaName: "Verify Promo Code",
+  //       propertyId: selectedPropertyId,
+  //       apiName: "VerifyPromoCode",
+  //       apiUrl: `${config?.cmsBaseUrl || ""}/api/booking/VerifyPromoCode`,
+  //       apiStatus: response?.errorCode === "0" ? "Success" : response?.errorCode,
+  //       apiErrorCode: response?.errorCode === "0" ? "200" : response?.errorCode,
+  //       apiMessage:
+  //         response?.errorCode === "0"
+  //           ? "Success"
+  //           : response?.message || response?.data?.message || "Invalid promo code",
+  //     });
 
-      if (response?.errorCode === "0") {
-        const masterPromo = response?.data?.masterPromo;
-        setPromoCodeCustomerContext(response?.data ?? response);
-        // No client-side discount multiplier here on purpose: real Amritara
-        // never applies one either (its own promoCodeDiscountMultiplier
-        // field is dead — set to a default and never consumed by any price
-        // calculation). Any real discount for this code is applied
-        // server-side, baked into the rates StayStep re-fetches once
-        // promoCodeContext changes below — inventing a client-side
-        // percentage here would just be a fabricated number with no basis
-        // in what the server actually returns.
-        setPromoCodeContext(encodeBase64(masterPromo || trimmed));
-        setAppliedCode(trimmed);
-        onClose?.();
-        setCode("");
-      } else {
-        setError(response?.message || response?.data?.message || "This promo code is not valid.");
-      }
-    } catch (err) {
-      setError(err?.message || "Could not verify promo code. Please try again.");
-      postBookingWidged(config, {
-        ctaName: "Verify Promo Code",
-        propertyId: selectedPropertyId,
-        apiName: "VerifyPromoCode",
-        apiUrl: `${config?.cmsBaseUrl || ""}/api/booking/VerifyPromoCode`,
-        apiStatus: err?.message || "Error",
-        apiErrorCode: "1166",
-        apiMessage: err?.message || "Could not verify promo code.",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  //     if (response?.errorCode === "0") {
+  //       const masterPromo = response?.data?.masterPromo;
+  //       setPromoCodeCustomerContext(response?.data ?? response);
+  //       // No client-side discount multiplier here on purpose: real Amritara
+  //       // never applies one either (its own promoCodeDiscountMultiplier
+  //       // field is dead — set to a default and never consumed by any price
+  //       // calculation). Any real discount for this code is applied
+  //       // server-side, baked into the rates StayStep re-fetches once
+  //       // promoCodeContext changes below — inventing a client-side
+  //       // percentage here would just be a fabricated number with no basis
+  //       // in what the server actually returns.
+  //       setPromoCodeContext(encodeBase64(masterPromo || trimmed));
+  //       setAppliedCode(trimmed);
+  //       onClose?.();
+  //       setCode("");
+  //     } else {
+  //       setError(response?.message || response?.data?.message || "This promo code is not valid.");
+  //     }
+  //   } catch (err) {
+  //     setError(err?.message || "Could not verify promo code. Please try again.");
+  //     postBookingWidged(config, {
+  //       ctaName: "Verify Promo Code",
+  //       propertyId: selectedPropertyId,
+  //       apiName: "VerifyPromoCode",
+  //       apiUrl: `${config?.cmsBaseUrl || ""}/api/booking/VerifyPromoCode`,
+  //       apiStatus: err?.message || "Error",
+  //       apiErrorCode: "1166",
+  //       apiMessage: err?.message || "Could not verify promo code.",
+  //     });
+  //   } finally {
+  //     setIsSubmitting(false);
+  //   }
+  // };
+
+  const handleApply = () => {
+  const trimmed = code.trim();
+  if (!trimmed) return;
+  setError("");
+  setPromoCodeCustomerContext(null);
+  setPromoCodeContext(encodeBase64(trimmed));
+  setAppliedCode(trimmed);
+  onClose?.();
+  setCode("");
+};
 
   const handleRemove = () => {
     setPromoCodeContext(null);

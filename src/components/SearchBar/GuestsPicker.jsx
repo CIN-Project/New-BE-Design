@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import "./SearchBar.css";
+import { fitsRoom } from "../../utils/effectiveGuests.js";
 
 /**
  * The per-room adults/children counters + "Add More Rooms" list — factored
@@ -50,33 +51,44 @@ export function GuestsPicker({
   maxChildAge = 12,
   infantAge = 0,
 }) {
+
   // { [roomId]: { adults: bool, children: bool } } — true once a blocked
   // attempt has actually happened for that counter.
-  const [blocked, setBlocked] = useState({});
+  // const [blocked, setBlocked] = useState({});
 
-  const setBlockedField = (roomId, field, value) => {
-    setBlocked((prev) => {
-      if (Boolean(prev[roomId]?.[field]) === value) return prev;
-      return { ...prev, [roomId]: { ...prev[roomId], [field]: value } };
-    });
-  };
+  // const setBlockedField = (roomId, field, value) => {
+  //   setBlocked((prev) => {
+  //     if (Boolean(prev[roomId]?.[field]) === value) return prev;
+  //     return { ...prev, [roomId]: { ...prev[roomId], [field]: value } };
+  //   });
+  // };
+
 
   // Ages above the property's ChildAge stay selectable (child stays child in UI,
   // but is priced/sent as adult). Display range only; real threshold = maxChildAge (API).
   const ageDropdownMax = maxChildAge;
 
-  const handleIncrement = (room, field, max) => {
-    const atLimit = max != null && room[field] >= max;
-    if (atLimit) {
-      setBlockedField(room.id, field, true);
-      return;
-    }
-    setBlockedField(room.id, field, false);
-    onUpdateGuests(room.id, field, "inc", max);
+  // const handleIncrement = (room, field, max) => {
+  //   const atLimit = max != null && room[field] >= max;
+  //   if (atLimit) {
+  //     setBlockedField(room.id, field, true);
+  //     return;
+  //   }
+  //   setBlockedField(room.id, field, false);
+  //   onUpdateGuests(room.id, field, "inc", max);
+  // };
+
+  // const handleDecrement = (room, field) => {
+  //   setBlockedField(room.id, field, false);
+  //   onUpdateGuests(room.id, field, "dec");
+  // };
+
+  const handleIncrement = (room, field, limits) => {
+    // With room limits, fitsRoom has already checked the new count.
+    onUpdateGuests(room.id, field, "inc", limits ? room[field] + 1 : undefined);
   };
 
   const handleDecrement = (room, field) => {
-    setBlockedField(room.id, field, false);
     onUpdateGuests(room.id, field, "dec");
   };
 
@@ -84,10 +96,22 @@ export function GuestsPicker({
     <>
       {rooms.map((room, idx) => {
         const limits = roomLimits?.[idx];
-        const maxAdult = limits?.maxAdult;
-        const maxChildren = limits?.maxChildren;
-        const adultsBlocked = Boolean(blocked[room.id]?.adults);
-        const childrenBlocked = Boolean(blocked[room.id]?.children);
+
+        // const maxAdult = limits?.maxAdult;
+        // const maxChildren = limits?.maxChildren;
+        // const adultsBlocked = Boolean(blocked[room.id]?.adults);
+        // const childrenBlocked = Boolean(blocked[room.id]?.children);
+
+        const fits = (changes) =>
+          fitsRoom({ ...room, ...changes }, limits, {
+            infantAge,
+            childAgeLimit: maxChildAge,
+          });
+        const adultsBlocked = !fits({ adults: room.adults + 1 });
+        const childrenBlocked = !fits({
+          children: room.children + 1,
+          childAges: [...(room.childAges || []), ""],
+        });
 
         return (
           <div key={room.id} className="be-modal-room-item">
@@ -118,14 +142,16 @@ export function GuestsPicker({
                     type="button"
                     className="be-counter-btn"
                     disabled={adultsBlocked}
-                    onClick={() => handleIncrement(room, "adults", maxAdult)}
+                    // onClick={() => handleIncrement(room, "adults", maxAdult)}
+                    onClick={() => handleIncrement(room, "adults", limits)}
                   >
                     +
                   </button>
                 </div>
                 {adultsBlocked && (
                   <span className="be-counter-limit-msg">
-                    Max {maxAdult} adult{maxAdult === 1 ? "" : "s"} allowed
+                    {/* Max {maxAdult} adult{maxAdult === 1 ? "" : "s"} allowed */}
+                    No more Adults allowed in this room
                   </span>
                 )}
               </div>
@@ -150,14 +176,16 @@ export function GuestsPicker({
                     type="button"
                     className="be-counter-btn"
                     disabled={childrenBlocked}
-                    onClick={() => handleIncrement(room, "children", maxChildren)}
+                    // onClick={() => handleIncrement(room, "children", maxChildren)}
+                    onClick={() => handleIncrement(room, "children", limits)}
                   >
                     +
                   </button>
                 </div>
                 {childrenBlocked && (
                   <span className="be-counter-limit-msg">
-                    Max {maxChildren} child{maxChildren === 1 ? "" : "ren"} allowed
+                    {/* Max {maxChildren} child{maxChildren === 1 ? "" : "ren"} allowed */}
+                    No more children allowed in this room
                   </span>
                 )}
               </div>
@@ -192,7 +220,20 @@ export function GuestsPicker({
                         { length: ageDropdownMax - minChildAge + 1 },
                         (_, i) => minChildAge + i,
                       ).map((option) => (
-                        <option key={option} value={option}>
+                        // <option key={option} value={option}>
+                        //   {option}
+                        // </option>
+                        <option
+                          key={option}
+                          value={option}
+                          disabled={
+                            !fits({
+                              childAges: room.childAges.map((a, i) =>
+                                i === childIndex ? option : a,
+                              ),
+                            })
+                          }
+                        >
                           {option}
                         </option>
                       ))}
