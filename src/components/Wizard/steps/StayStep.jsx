@@ -446,6 +446,9 @@ function getRoomFromPrice(property, room, adults = 1, children = 0, childAges = 
   let min = Infinity;
   let minIsMemberRate = false;
   let minSavings = 0;
+  // When the cheapest is a member rate: its stacked "% OFF" (memberStackedPercent), for
+  // config.memberPercentOffStandard.
+  let minMemberPercent = null;
 
   entries.forEach(({ rate, mapping, ratePlan }) => {
     const firstKey = Object.keys(ratePlan?.Rates || {})[0];
@@ -458,6 +461,7 @@ function getRoomFromPrice(property, room, adults = 1, children = 0, childAges = 
     if (val > 0 && val < min) {
       min = val;
       minIsMemberRate = false;
+      minMemberPercent = null;
       minSavings = parseFloat(guestRate?.Savings || "0") + extraChild.savings;
     }
 
@@ -473,6 +477,11 @@ function getRoomFromPrice(property, room, adults = 1, children = 0, childAges = 
       min = memberVal;
       minIsMemberRate = true;
       minSavings = parseFloat(memberGuestRate?.Savings || "0") + memberExtraChild.savings;
+      minMemberPercent = memberStackedPercent(
+        val,
+        parseFloat(guestRate?.Savings || "0") + extraChild.savings,
+        memberVal,
+      );
     }
   });
 
@@ -485,6 +494,7 @@ function getRoomFromPrice(property, room, adults = 1, children = 0, childAges = 
         // increasedPricePerRoom (~4841), just for the single cheapest entry
         // this "Rates Starting From" summary already picked.
         strikePrice: minSavings > 0 ? Math.round(min + minSavings) : null,
+        memberPercent: minIsMemberRate ? minMemberPercent : null,
       }
     : null;
 }
@@ -590,6 +600,15 @@ function LockOpenIcon() {
 }
 
 /** Whole-number % off the struck-through (pre-savings) price, e.g. 533 off 5,332 → 10. */
+// config.memberPercentOffStandard: the member row's "% OFF" = the standard rate's own offer, as its row
+// shows it, plus the member discount on the standard price (10% offer + 5% member = "15% OFF"; no offer
+// = "5% OFF").
+function memberStackedPercent(standardPrice, standardSavings, memberPrice) {
+  if (!(standardPrice > 0)) return 0;
+  const offer = standardSavings > 0 ? Math.round((standardSavings / (standardPrice + standardSavings)) * 100) : 0;
+  return offer + Math.round(((standardPrice - memberPrice) / standardPrice) * 100);
+}
+
 function savingsPercent(totals) {
   const original = totals.totalCartValue + totals.totalSavings;
   return original > 0 ? Math.round((totals.totalSavings / original) * 100) : 0;
@@ -599,8 +618,8 @@ function savingsPercent(totals) {
  *    ₹7,167 (struck)   ₹6,307
  *    12% OFF           for 1 night
  *  The strike and "% OFF" column only appear when the rate has savings. */
-// `percentOff` replaces the "% OFF" worked out from the struck-through price (the member row's
-// discount on the standard rate, with config.memberPercentOffStandard).
+// `percentOff` replaces the "% OFF" worked out from the struck-through price (the member row's,
+// with config.memberPercentOffStandard: see memberStackedPercent).
 function RatePrice({ totals, nights, isDayUse, percentOff }) {
   const hasSavings = totals.totalSavings > 0;
   const percent = percentOff ?? (hasSavings ? savingsPercent(totals) : 0);
@@ -839,11 +858,11 @@ function RateCard({
                   nights={nights}
                   isDayUse={isDayUse}
                   percentOff={
-                    config.memberPercentOffStandard && standardTotals.totalCartValue > 0
-                      ? Math.round(
-                          ((standardTotals.totalCartValue - memberTotals.totalCartValue) /
-                            standardTotals.totalCartValue) *
-                            100,
+                    config.memberPercentOffStandard
+                      ? memberStackedPercent(
+                          standardTotals.totalCartValue,
+                          standardTotals.totalSavings,
+                          memberTotals.totalCartValue,
                         )
                       : undefined
                   }
@@ -899,6 +918,7 @@ function RoomRow({
   fromPrice,
   fromPriceIsMemberRate,
   fromPriceStrike,
+  fromPriceMemberPercent,
   standardEntries,
   adults,
   childrenCount,
@@ -1066,7 +1086,10 @@ function RoomRow({
                 {/* Same green "% OFF" badge as the rate cards, off the struck-through price. */}
                 {fromPrice != null && fromPriceStrike > fromPrice && (
                   <span className="be-rate-option-discount">
-                    {Math.round(((fromPriceStrike - fromPrice) / fromPriceStrike) * 100)}% OFF
+                    {config.memberPercentOffStandard && fromPriceIsMemberRate && fromPriceMemberPercent != null
+                      ? fromPriceMemberPercent
+                      : Math.round(((fromPriceStrike - fromPrice) / fromPriceStrike) * 100)}
+                    % OFF
                   </span>
                 )}
                 {fromPrice != null && fromPriceIsMemberRate && (
@@ -2680,6 +2703,7 @@ export function StayStep({ onRoomsSelected }) {
               fromPrice={fromPriceInfo?.price ?? null}
               fromPriceIsMemberRate={fromPriceInfo?.isMemberRate ?? false}
               fromPriceStrike={fromPriceInfo?.strikePrice ?? null}
+              fromPriceMemberPercent={fromPriceInfo?.memberPercent ?? null}
               standardEntries={standardEntries}
               adults={activeSlot?.adults ?? 1}
               childrenCount={activeSlot?.children ?? 0}
