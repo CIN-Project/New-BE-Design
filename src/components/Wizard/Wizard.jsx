@@ -681,7 +681,7 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
   useRepriceSelectedRooms();
 
   const changeStep = (next) => {
-    console.log("[PAYMENT-FLOW] Wizard.jsx: changeStep", { from: step, to: next });
+    // console.log("[PAYMENT-FLOW] Wizard.jsx: changeStep", { from: step, to: next });
     setStep(next);
     if (syncStepToUrl && typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -820,7 +820,7 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
                 if (m) payu = JSON.parse(decodeURIComponent(m[1]));
                 document.cookie = "payu_result=; Max-Age=0; path=/";
               } catch { }
-              console.log("[PAYMENT-FLOW] Wizard.jsx: PayU result cookie", { found: Boolean(payu) });
+              // console.log("[PAYMENT-FLOW] Wizard.jsx: PayU result cookie", { found: Boolean(payu) });
 
               entry.responseJson = {
                 ...entry.responseJson,
@@ -864,14 +864,14 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       window.history.replaceState({}, "", cleaned);
     }
     const tokenKey = params.get("tokenKey");
-    console.log("[PAYMENT-FLOW] Wizard.jsx: mount-time step check", {
-      fullUrl: window.location.href,
-      tokenKeyPresent: Boolean(tokenKey),
-      urlStepParam: params.get("step"),
-      syncStepToUrl,
-    });
+    // console.log("[PAYMENT-FLOW] Wizard.jsx: mount-time step check", {
+    //   fullUrl: window.location.href,
+    //   tokenKeyPresent: Boolean(tokenKey),
+    //   urlStepParam: params.get("step"),
+    //   syncStepToUrl,
+    // });
     if (tokenKey) {
-      console.log("[PAYMENT-FLOW] Wizard.jsx: tokenKey present on mount -> jumping to step 4 (ConfirmStep)");
+      // console.log("[PAYMENT-FLOW] Wizard.jsx: tokenKey present on mount -> jumping to step 4 (ConfirmStep)");
       setStep(4);
       return;
     }
@@ -929,9 +929,9 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (!payNowMarkerPresent) {
-          console.log(
-            "[PAYMENT-FLOW] Wizard.jsx: be_bookingData present but no pay-now marker in the URL — this isn't a bounce-back from STAAH, clearing stale data instead of restoring",
-          );
+          // console.log(
+          //   "[PAYMENT-FLOW] Wizard.jsx: be_bookingData present but no pay-now marker in the URL — this isn't a bounce-back from STAAH, clearing stale data instead of restoring",
+          // );
           window.sessionStorage.removeItem("be_bookingData");
           window.sessionStorage.removeItem("be_paymentResponse");
         } else if (typeof parsed?.savedAt !== "number") {
@@ -943,10 +943,10 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
             hasPendingBookingData = true;
             pendingBookingData = parsed;
           } else {
-            console.log(
-              "[PAYMENT-FLOW] Wizard.jsx: be_bookingData present but stale — ignoring and clearing",
-              { savedAt: parsed.savedAt, ageMs: age },
-            );
+            // console.log(
+            //   "[PAYMENT-FLOW] Wizard.jsx: be_bookingData present but stale — ignoring and clearing",
+            //   { savedAt: parsed.savedAt, ageMs: age },
+            // );
             window.sessionStorage.removeItem("be_bookingData");
             window.sessionStorage.removeItem("be_paymentResponse");
           }
@@ -965,20 +965,6 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       // bundle predates this fix; if it's present but rawSelectedRoom is
       // absent/empty/not-an-array, DetailStep.jsx's SAVE side (the
       // `rawSelectedRoom: selectedRoom` line) is what's missing instead.
-      console.log(
-        "[PAYMENT-FLOW] Wizard.jsx: pendingBookingData contents at restore time",
-        {
-          keys: pendingBookingData ? Object.keys(pendingBookingData) : null,
-          hasRawSelectedRoom: Array.isArray(pendingBookingData?.rawSelectedRoom),
-          rawSelectedRoomLength: Array.isArray(pendingBookingData?.rawSelectedRoom)
-            ? pendingBookingData.rawSelectedRoom.length
-            : null,
-          rawSelectedRoom: pendingBookingData?.rawSelectedRoom,
-          hasFormData: Boolean(pendingBookingData?.formData),
-          formData: pendingBookingData?.formData,
-          payLaterMode,
-        },
-      );
       // Restores the actual room selection + guest form data (not just
       // the flattened receipt summary) so step 2 shows the real cart and
       // pricing instead of an empty "Select Room" / ₹0 state, and stays
@@ -986,10 +972,6 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       // StayContext.selectedRoom, and DetailStep's own form fields read
       // off CartContext.userDetails on mount.
       if (Array.isArray(pendingBookingData?.rawSelectedRoom)) {
-        console.log(
-          "[PAYMENT-FLOW] Wizard.jsx: restoring StayContext.selectedRoom from be_bookingData",
-          { rawSelectedRoom: pendingBookingData.rawSelectedRoom },
-        );
         setSelectedRoom(pendingBookingData.rawSelectedRoom);
       }
       // Same SearchContext.searchRooms restoration as handleBackToCart
@@ -1000,17 +982,9 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       // guest actually had selected (e.g. silently dropping a child and
       // its Extra Child Rate right back out of the price).
       if (Array.isArray(pendingBookingData?.searchRooms)) {
-        console.log(
-          "[PAYMENT-FLOW] Wizard.jsx: restoring SearchContext.searchRooms from be_bookingData",
-          { searchRooms: pendingBookingData.searchRooms },
-        );
         setSearchRooms(pendingBookingData.searchRooms);
       }
       if (pendingBookingData?.formData) {
-        console.log(
-          "[PAYMENT-FLOW] Wizard.jsx: restoring guest details form from be_bookingData",
-          { formData: pendingBookingData.formData },
-        );
         updateUserDetails(pendingBookingData.formData);
       }
       // Same SearchContext restoration as handleBackToCart below (property/
@@ -1057,9 +1031,6 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
       // For pay_later, jump to confirmation step (4) since payment is already staged
       // For pay_now, jump back to booking summary (step 2) for retry/recovery
       const targetStep = payLaterMode ? 4 : 2;
-      console.log(
-        `[PAYMENT-FLOW] Wizard.jsx: no tokenKey but a payment was left in-flight (be_bookingData present) -> jumping to step ${targetStep} (${payLaterMode ? "confirmation" : "booking summary"})`,
-      );
       setStep(targetStep);
 
       // For pay_later, clear the mode flag after consuming it
@@ -1098,7 +1069,6 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
     }
     if (urlStep === 3) setStep(2);
     else if (urlStep >= 1 && urlStep <= 4) {
-      console.log("[PAYMENT-FLOW] Wizard.jsx: restoring step from URL on mount", { urlStep });
       setStep(urlStep);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1109,7 +1079,6 @@ export function Wizard({ onComplete, syncStepToUrl = true, onSearch, onBack }) {
     const onPopState = () => {
       const url = new URL(window.location.href);
       const urlStep = parseInt(url.searchParams.get("step"), 10);
-      console.log("[PAYMENT-FLOW] Wizard.jsx: popstate (back/forward) step change", { urlStep });
       if (urlStep === 3) setStep(2);
       else if (urlStep >= 1 && urlStep <= 4) setStep(urlStep);
       // The first (room selection) entry has no "step" param — Back from step 2 lands there.

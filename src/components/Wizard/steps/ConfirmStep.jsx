@@ -126,10 +126,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
     let cancelled = false;
 
     async function resolvePaymentResult() {
-      console.log(
-        "[PAYMENT-FLOW] ConfirmStep.jsx: mounted, resolving payment result",
-        { fullUrl: window.location.href },
-      );
 
       let rawResponse = null;
 
@@ -179,17 +175,10 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
           ...extra,
         });
       };
-      console.log(
-        "[PAYMENT-FLOW] ConfirmStep.jsx: existing sessionStorage payment response",
-        { hadRawResponse: Boolean(rawResponse), rawResponse },
-      );
 
       const tokenKey = new URLSearchParams(window.location.search).get(
         "tokenKey",
       );
-      console.log("[PAYMENT-FLOW] ConfirmStep.jsx: tokenKey from URL", {
-        tokenKey,
-      });
 
       // For pay_later, SKIP verify-token entirely — use stored response from th-payment-request2
       const isPayLater = rawResponse && JSON.parse(rawResponse)?.result?.[0]?.form_of_payment === "pay_later";
@@ -197,13 +186,7 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
       if (tokenKey && !isPayLater) {
         // Only call verify-token for pay_now flow
         try {
-          console.log(
-            "[PAYMENT-FLOW] ConfirmStep.jsx: calling verifyToken (/api/verify-token)...",
-          );
           const result = await verifyToken(config, tokenKey);
-          console.log("[PAYMENT-FLOW] ConfirmStep.jsx: verifyToken SUCCEEDED", {
-            result,
-          });
           // Ported from Filterbar.js's verifyGuidToken (~1640-1694) — real
           // sends the numeric HTTP status as both ApiStatus/ApiErrorCode on
           // success ("200" here since this call only reaches this point
@@ -222,10 +205,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
             // sessionStorage unavailable (private mode, SSR edge cases) - non-fatal.
           }
         } catch (err) {
-          console.error(
-            "[PAYMENT-FLOW] ConfirmStep.jsx: verifyToken FAILED — will fall back to any stored response, or show pending/failure state",
-            err,
-          );
           trackCta("Verify GuidToken", {
             apiName: "verify-token",
             apiUrl: `${config?.staahBaseUrl || ""}/api/verify-token`,
@@ -235,7 +214,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
           });
         }
       } else if (isPayLater) {
-        console.log("[PAYMENT-FLOW] ConfirmStep.jsx: pay_later detected — SKIPPING verify-token, using stored payment response");
       }
 
       if (cancelled) return;
@@ -277,24 +255,18 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
         parsedResponseJson?.hash_key
       ) {
         if (config?.partnerKey) {
-          console.log(
-            "[PAYMENT-FLOW] ConfirmStep.jsx: attempting pay_later card detail decrypt",
-            {
-              partner_id: parsedResponseJson.partner_id,
-              hash_key: parsedResponseJson.hash_key,
-              partnerKeyBeingUsed: config.partnerKey,
-            },
-          );
           try {
-            const decryptedData = decryptHashFunction(
-              parsedResponseJson.partner_id,
-              config.partnerKey,
-              parsedResponseJson.hash_key,
-            );
-            console.log(
-              "[PAYMENT-FLOW] ConfirmStep.jsx: pay_later card details decrypted",
-              { decryptedData },
-            );
+            const decryptedData = config.secureProxyUrl
+              ? await fetch(`${config.secureProxyUrl}/decrypt`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ data: parsedResponseJson.hash_key }),
+                }).then((r) => (r.ok ? r.json() : null))
+              : decryptHashFunction(
+                  parsedResponseJson.partner_id,
+                  config.partnerKey,
+                  parsedResponseJson.hash_key,
+                );
             if (decryptedData) {
               parsedResponseJson.card_name = decryptedData?.card_name;
               parsedResponseJson.card_type = decryptedData?.card_type;
@@ -320,23 +292,11 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
             // handled failure as a crash. A throw here almost always means
             // config.partnerKey doesn't match the key STAAH actually
             // encrypted hash_key with, not a bug in decrypt() itself.
-            console.warn(
-              "[booking-engine-new] pay_later card detail decrypt FAILED (non-fatal — receipt just won't show card details). This usually means config.partnerKey doesn't match the key STAAH used to encrypt hash_key.",
-              err,
-            );
           }
         } else {
-          console.warn(
-            "[booking-engine-new] pay_later card details not decrypted — config.partnerKey is not set. Pass it via <BookingEngineProvider config={{ partnerKey: \"...\" }}>.",
-          );
         }
       }
 
-      console.log("parsedBookingData", parsedBookingData);
-      console.log(
-        "[PAYMENT-FLOW] ConfirmStep.jsx: parsed gateway response + booking data",
-        { parsedResponseJson, hasBookingData: Boolean(parsedBookingData) },
-      );
 
       // setFormOfPayment
 
@@ -350,34 +310,20 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
       // "success" — the gateway's own status flag isn't authoritative here,
       // this call is.
       if (!parsedResponseJson) {
-        console.log(
-          "[PAYMENT-FLOW] ConfirmStep.jsx: NO gateway response resolved (no tokenKey AND no stored session data) — showing pending/failure state, confirmPayment never called",
-        );
         return;
       }
 
       setConfirming(true);
       try {
         const keyData = config?.tokenDbKey ? `dbKey=${config.tokenDbKey}` : "";
-        console.log(
-          "[PAYMENT-FLOW] ConfirmStep.jsx: calling confirmPayment (/api/payment/confirm)...",
-          { rawStatus: parsedResponseJson?.status },
-        );
         const confirmResp = await confirmPayment(config, {
           responseObject: parsedResponseJson,
           keyData,
-        });
-        console.log("[PAYMENT-FLOW] ConfirmStep.jsx: confirmPayment result", {
-          confirmResp,
         });
         if (cancelled) return;
 
         const confirmedSuccess =
           confirmResp?.errorMessage === "success";
-        console.log(
-          "[PAYMENT-FLOW] ConfirmStep.jsx: FINAL reservationStatus decided",
-          { confirmedSuccess, errorMessage: confirmResp?.errorMessage },
-        );
         setReservationStatus(confirmedSuccess ? "success" : "failed");
 
         const details = parseBookingData(
@@ -458,10 +404,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
               : parsedBookingData?.reservationPayload;
 
           if (!hasOwnKeys(resolvedReservationJson)) {
-            console.warn(
-              "[booking-engine-new] BookingResponse: reservationJson could not be resolved from any of the 3 known sources (verify-token echo, confirm-call echo, or the pre-payment sessionStorage snapshot) — sending {} to BookingResponse. This booking's receipt still rendered fine; only the CMS-side BookingResponse record for it may be incomplete.",
-              { reservationNo: parsedResponseJson?.reservation_id },
-            );
           }
 
           postBookingResponse(config, {
@@ -471,10 +413,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
           });
         }
       } catch (err) {
-        console.error(
-          "[PAYMENT-FLOW] ConfirmStep.jsx: confirmPayment call THREW — treating as failed",
-          err,
-        );
         if (!cancelled) setReservationStatus("failed");
         // Real's handleConfirm has two distinct failure shapes this single
         // catch folds together (confirmPayment/staahSignedRequest throws on
@@ -565,9 +503,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
         responseJson?.property_id ??
         bookingData?.selectedPropertyId;
       if (!propertyId) {
-        console.error(
-          "[PAYMENT-FLOW] ConfirmStep.jsx: retry FAILED — no propertyId resolvable from reservationJson.PropertyId, responseJson.property_id, or bookingData.selectedPropertyId",
-        );
         setRetrying(false);
         return;
       }
@@ -614,10 +549,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
             .toISOString()
             .split("T")[0];
         } else {
-          console.warn(
-            "[booking-engine-new] retry: reservationJson missing the expected reservations.reservation[0] shape — setting reservation_id at the top level instead. Actual reservationJson:",
-            updatedReservationJson,
-          );
           updatedReservationJson.reservation_id = newReservationId;
           updatedReservationJson.reservation_datetime = new Date()
             .toISOString()
@@ -715,7 +646,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
 
         redirectToPayment(config, paramvalues, keyData);
       } catch (err) {
-        console.error("[PAYMENT-FLOW] ConfirmStep.jsx: retry FAILED", err);
         setRetrying(false);
       }
       return;
@@ -726,9 +656,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
     // response at all), so retry off the guest's pre-payment sessionStorage
     // snapshot instead, same as before this fix.
     if (!bookingData?.reservationPayload || !bookingData?.finalRequestData2) {
-      console.warn(
-        "[booking-engine-new] Retry attempted with no stored reservation payload (stale/old be_bookingData) — sending guest home instead.",
-      );
       window.location.href = homeUrl;
       return;
     }
@@ -793,7 +720,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
 
       redirectToPayment(config, paramvalues, bookingData.keyData);
     } catch (err) {
-      console.error("[PAYMENT-FLOW] ConfirmStep.jsx: retry FAILED", err);
       setRetrying(false);
     }
   };
@@ -820,13 +746,6 @@ export function ConfirmStep({ homeUrl = "/", onRetry, onBackToCart }) {
     // a fallback for when confirm hasn't run or didn't echo it back.
     const effectiveBookingData = confirmedBookingData || bookingData;
 
-    console.log("[PAYMENT-FLOW] ConfirmStep.jsx: rendering final result", {
-      isSuccess,
-      reservationStatus,
-      hadStoredData,
-      hasResponseJson: Boolean(responseJson),
-      hasBookingData: Boolean(effectiveBookingData),
-    });
 
     content = isSuccess ? (
       <SuccessReceipt
@@ -1282,7 +1201,6 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
     const parsed = JSON.parse(raw);
       return parsed?.result;
   } catch (err) {
-        console.error("[booking-engine-new] Malformed be_paymentResponse:", err);
       return null;
   }
 }
@@ -1292,7 +1210,6 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
       try {
     return JSON.parse(raw);
   } catch (err) {
-        console.error("[booking-engine-new] Malformed be_bookingData:", err);
       return null;
   }
 }
@@ -1338,9 +1255,5 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
       bookingDetailsJson: JSON.stringify(bookingDetailsJson || { }),
     }),
   }).catch((err) => {
-        console.error(
-          "[booking-engine-new] BookingResponse persist failed (non-fatal):",
-          err,
-        );
   });
 }

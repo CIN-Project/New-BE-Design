@@ -16,7 +16,7 @@ export async function getRoomsRates(
 ) {
   const base = requireConfig(config, "cmsRoomRatesBaseUrl", "room/rate search");
   const client = createRateSearchClient(config);
-  const url = `${base}/rates/GetRoomsRates?RequestType=bedata&PropertyId=${propertyId}&Product=yes&CheckInDate=${checkInDate}&CheckOutDate=${checkOutDate}&PromoCode=${promoCode || ""}`;
+  const url = `${config.secureProxyUrl || base}/rates/GetRoomsRates?RequestType=bedata&PropertyId=${propertyId}&Product=yes&CheckInDate=${checkInDate}&CheckOutDate=${checkOutDate}&PromoCode=${promoCode || ""}`;
   const response = await client.get(url);
   return response.data;
 }
@@ -78,6 +78,9 @@ export function getInventory(
 const DAY_USE_RATE_PROXY_PATH = "/api/rate-et-dayuse";
 
 async function fetchDayUseRateCalendar(config, { propertyId, fromDate, toDate }) {
+  // Proxy mode me browser ke paas secret nahi hota; caller rate-et par
+  // fallback kar leta hai.
+  if (config.secureProxyUrl) throw new Error("rate-et-dayuse unavailable");
   const secret = requireConfig(config, "staahSignatureSecret", "STAAH API calls");
   const headers = await signedHeaders(JSON.stringify(propertyId), secret);
   const res = await fetch(DAY_USE_RATE_PROXY_PATH, {
@@ -126,10 +129,6 @@ export async function getDayRateCalendar(
     try {
       return await fetchDayUseRateCalendar(config, { propertyId, fromDate, toDate });
     } catch (err) {
-      console.warn(
-        "booking-engine-new: rate-et-dayuse failed, falling back to rate-et for calendar pricing",
-        err,
-      );
     }
   }
   const data = await staahSignedRequest(

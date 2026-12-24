@@ -42,8 +42,6 @@ export function BookingEngineAuthProvider({ children }) {
         try {
           setUser(JSON.parse(u));
         } catch (err) {
-          if (config.debug)
-            console.error("[booking-engine-new] Invalid session user", err);
           sessionStorage.removeItem(SESSION_KEYS.user);
         }
         setToken(t);

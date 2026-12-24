@@ -35,13 +35,19 @@ export async function staahSignedRequest(
     "staahSignatureSecret",
     "STAAH API calls",
   );
-  const headers = await signedHeaders(signaturePayload, secret);
-
-  const res = await fetch(`${staahBaseUrl}${path}`, {
-    method,
-    headers,
-    body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
-  });
+  // config.secureProxyUrl set ho to signing consumer ke server par hoti hai,
+  // taaki secret browser tak na aaye.
+  const res = config.secureProxyUrl
+    ? await fetch(`${config.secureProxyUrl}/staah`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, method, body: body ?? {}, signaturePayload }),
+      })
+    : await fetch(`${staahBaseUrl}${path}`, {
+        method,
+        headers: await signedHeaders(signaturePayload, secret),
+        body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+      });
 
   if (!res.ok) {
     const err = new Error(`STAAH request failed: ${path} (${res.status})`);

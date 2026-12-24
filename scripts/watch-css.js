@@ -18,7 +18,7 @@ function copyCssFile(relPath) {
   if (!existsSync(src)) return; // deleted/renamed mid-event
   mkdirSync(dirname(dest), { recursive: true });
   copyFileSync(src, dest);
-  console.log(`[watch-css] copied ${relPath}`);
+  // console.log(`[watch-css] copied ${relPath}`);
 }
 
 watch(SRC_DIR, { recursive: true }, (_event, filename) => {
@@ -26,4 +26,4 @@ watch(SRC_DIR, { recursive: true }, (_event, filename) => {
   copyCssFile(filename.split("\\").join("/"));
 });
 
-console.log("[watch-css] watching src/**/*.css for changes...");
+// console.log("[watch-css] watching src/**/*.css for changes...");

@@ -120,7 +120,6 @@ export function useSearchContext() {
 
   const setSelectedDates = (startDate, endDate) => {
     if (startDate > endDate) {
-      console.error("[booking-engine-new] Start date cannot be after end date");
       return;
     }
     ctx.setSelectedStartDate(startDate);

@@ -224,10 +224,6 @@ export function useRepriceSelectedRooms() {
             }),
         );
       } catch (err) {
-        console.warn(
-          "booking-engine-new: failed to reprice selected rooms for new dates/guests",
-          err,
-        );
       } finally {
         // Guarded on `cancelled` the same way `setSelectedRoom` above is —
         // if a newer edit already superseded this run, that newer run's

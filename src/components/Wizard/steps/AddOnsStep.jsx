@@ -138,7 +138,6 @@ export function AddOnsStep() {
         });
       })
       .catch((err) => {
-        console.error("[booking-engine-new] Failed to load add-ons", err);
         postBookingWidged(config, {
           ctaName: "Fetch AddOns",
           propertyId: selectedPropertyId,

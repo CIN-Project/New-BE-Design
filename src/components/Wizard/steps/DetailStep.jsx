@@ -518,7 +518,6 @@ export function GuestDetailsForm({ onComplete }) {
       String(p.staahPropertyId) === String(selectedPropertyId) ||
       String(p.propertyId) === String(selectedPropertyId),
   );
-  console.log("resolvedProperty", resolvedProperty)
   const resolvedPropertyPhone =
     selectedPropertyPhone ?? resolvedProperty?.phone ?? null;
   const resolvedPropertyEmail =
@@ -574,13 +573,8 @@ export function GuestDetailsForm({ onComplete }) {
     } catch { }
 
 
-    console.log(
-      `[PAYMENT-FLOW] DetailStep.jsx: handleSubmit (${formOfPayment === "pay_later" ? "Pay Later" : "Pay Now"} clicked)`,
-      { selectedPropertyId },
-    );
     const proceedResult = proceedToPay(selectedRoom);
     if (proceedResult !== "success") {
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — proceedToPay check failed (room/guest mismatch)");
       // Ported from DetailStep.js's handleSubmit (~1364-1372) — real
       // Amritara passes proceedToPay's own returned failure STRING directly
       // as ctaName (it's always one of: "Select your room(s)", "One or
@@ -595,7 +589,6 @@ export function GuestDetailsForm({ onComplete }) {
       return;
     }
     if (!validate()) {
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — form validation failed", { errors });
       const formEl = document.getElementById("be-guest-details-form");
       if (formEl) {
         const header = document.querySelector(".main-header");
@@ -634,7 +627,6 @@ export function GuestDetailsForm({ onComplete }) {
         throw reservationErr;
       }
       const reservationId = reservationResp?.reservation_id;
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: generateReservationId result", { reservationResp, reservationId });
       if (!reservationId) {
         trackCta("Fetch reservation ID", {
           apiName: "reservation-id",
@@ -820,12 +812,10 @@ export function GuestDetailsForm({ onComplete }) {
           last_name: formData.lastName || "",
           price: dateRange.map((date, dateIndex) => {
 
-            console.log("Prem dateRange", date, nightByDateKey, nightlyBreakdown)
             const nightEntry = nightByDateKey.get(date);
             const dateAmountAfterTax = nightEntry
               ? nightEntry.amount + nightEntry.totalTaxes
               : Number(room?.roomRateWithTax) || 0;
-            console.log("Prem dateAmountAfterTax", dateAmountAfterTax, nightEntry, room?.roomRateWithTax)
 
             // roomWiseTotal += dateAmountAfterTax + (extraChild > 0
             //   ? extraChild * Math.round(room?.childRate || 0) : 0);
@@ -1038,61 +1028,12 @@ export function GuestDetailsForm({ onComplete }) {
         form_of_payment: stagingMode,
       };
 
-      // ---- DEBUG: child-as-child check (baad me hata dena) ----
-      try {
-        const stahPayload = JSON.parse(finalRequestData2.ReservationJson);
-        const backendPayload = JSON.parse(finalRequestData2.BookingDetailsJson);
-
-        console.log(
-          "[DEBUG] UI rooms (raw):",
-          JSON.stringify(
-            (rawSearchRooms || []).map((r) => ({
-              adults: r.adults,
-              children: r.children,
-              childAges: r.childAges,
-            })),
-          ),
-        );
-        console.log(
-          "[DEBUG] Pricing rooms (effective):",
-          JSON.stringify(
-            (searchRooms || []).map((r) => ({
-              adults: r.adults,
-              children: r.children,
-              childAges: r.childAges,
-            })),
-          ),
-        );
-        console.log(
-          "[DEBUG] STAAH GuestCount:",
-          JSON.stringify(
-            stahPayload?.reservations?.reservation?.[0]?.roomrates?.map?.(
-              (rr) => rr.GuestCount,
-            ) ?? stahPayload,
-            null,
-            2,
-          ),
-        );
-        console.log(
-          "[DEBUG] Backend selectedRoom:",
-          JSON.stringify(backendPayload.selectedRoom, null, 2),
-        );
-      } catch (e) {
-        console.error("[DEBUG] payload log failed", e);
-      }
-      // ---- /DEBUG ----
-
-      console.log(
-        `[PAYMENT-FLOW] DetailStep.jsx: calling postPaymentRequest (${stagingMode === "pay_later" ? "/api/th-payment-request2" : "/api/th-payment-request"})`,
-        { reservationId, amount: finalRequestData2.amount, formOfPayment },
-      );
       const paymentResp = await postPaymentRequest(config, {
         finalRequestData2,
         reservationPayload: payload,
         keyData: finalKeyData,
         formOfPayment: stagingMode,
       });
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: postPaymentRequest result", { paymentResp });
       // Ported from DetailStep.js's handleJson (~787-1334) — beacon covers
       // both outcomes of the th-payment-request call (this package's own
       // equivalent of real Amritara's PaymentRequest endpoint).
@@ -1111,16 +1052,6 @@ export function GuestDetailsForm({ onComplete }) {
         );
       }
 
-      console.log(
-        "[PAYMENT-FLOW] DetailStep.jsx: saving be_bookingData snapshot",
-        {
-          hasSelectedRoom: Array.isArray(selectedRoom),
-          selectedRoomLength: Array.isArray(selectedRoom)
-            ? selectedRoom.length
-            : null,
-          selectedRoom,
-        },
-      );
       sessionStorage.setItem(
         "be_bookingData",
         JSON.stringify({
@@ -1248,7 +1179,6 @@ export function GuestDetailsForm({ onComplete }) {
       if (isPayU) {
         const staged = paymentResp?.result?.[0] || paymentResp || {};
         const stagedJson = staged?.responseJson || paymentResp?.responseJson || {};
-        console.log("[PAYMENT-FLOW] PayU pay_now — staged th-payment-request response", { paymentResp, stagedJson });
         const pendingResponse = {
           result: [{
             form_of_payment: "pay_now",
@@ -1281,7 +1211,6 @@ export function GuestDetailsForm({ onComplete }) {
       // For pay_later, skip STAAH gateway entirely — create properly formatted payment response
       // from th-payment-request2 data, then jump to confirmation step
       if (stagingMode === "pay_later") {
-        console.log("[PAYMENT-FLOW] DetailStep.jsx: pay_later detected — skipping STAAH redirect, formatting th-payment-request2 response for confirmation");
         try {
           // th-payment-request2 already staged the reservation with payment_type="Hotel Collect"
           // Extract all data from th-payment-request2 response
@@ -1314,10 +1243,6 @@ export function GuestDetailsForm({ onComplete }) {
             }]
           };
 
-          console.log("[PAYMENT-FLOW] DetailStep.jsx: formatting pay_later response", {
-            fromThPayment: responseJson,
-            formatted: formattedResponse.result[0].responseJson,
-          });
 
           if (isPayU) {
             // NOT be_paymentResponse / payLaterMode yet: if the guest hits Back
@@ -1329,16 +1254,13 @@ export function GuestDetailsForm({ onComplete }) {
             window.sessionStorage.setItem("be_paymentResponse", JSON.stringify(formattedResponse));
             window.sessionStorage.setItem("payLaterMode", "true");
           }
-          console.log("[PAYMENT-FLOW] DetailStep.jsx: formatted pay_later response stored in sessionStorage", { formattedResponse, isPayU });
         } catch (e) {
-          console.error("[PAYMENT-FLOW] DetailStep.jsx: failed to store pay_later response", e);
           // For PayU we must NOT send the guest off to pay if we couldn't save
           // what's needed to confirm the booking when they come back.
           if (isPayU) throw e;
         }
         if (isPayU) {
           onComplete?.();
-          console.log("[PAYMENT-FLOW] DetailStep.jsx: redirecting browser to PayU NOW", { reservationId, amount: grandTotal });
           await redirectToPayU(config, {
             reservationId,
             amount: grandTotal,
@@ -1358,11 +1280,9 @@ export function GuestDetailsForm({ onComplete }) {
       } else {
         // Pay now: proceed with STAAH gateway redirect as normal
         onComplete?.();
-        console.log("[PAYMENT-FLOW] DetailStep.jsx: redirecting browser to STAAH hosted payment page NOW", { reservationId, formOfPayment, staahBaseUrl: config?.staahBaseUrl, paramvalues });
         redirectToPayment(config, paramvalues, resolvedKeyData);
       }
     } catch (err) {
-      console.error("[PAYMENT-FLOW] DetailStep.jsx: handleSubmit FAILED before reaching payment gateway", err);
       setIsProcessing(false);
       toast.error(err?.message || "Payment failed. Please try again.");
       config.onDroppedCart?.(cartData());

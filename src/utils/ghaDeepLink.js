@@ -80,14 +80,10 @@ export function resolveGhaDeepLink(searchParams, properties) {
     source: getParam("source"),
     utmCampaign: getParam("utm_campaign"),
   };
-  console.log("[booking-engine-new] GHA deep-link params:", required);
   const missing = Object.entries(required)
     .filter(([, v]) => v === null || v === "")
     .map(([k]) => k);
   if (missing.length > 0) {
-    console.error(
-      `[booking-engine-new] GHA URL missing required parameter(s): ${missing.join(", ")}`,
-    );
     return null;
   }
 
@@ -95,7 +91,6 @@ export function resolveGhaDeepLink(searchParams, properties) {
   try {
     decodedPropertyId = decodeBase64(pid);
   } catch (err) {
-    console.error("[booking-engine-new] GHA pid could not be decoded:", err);
     return null;
   }
 
@@ -103,10 +98,6 @@ export function resolveGhaDeepLink(searchParams, properties) {
     (p) => String(p?.staahPropertyId) === String(decodedPropertyId),
   );
   if (!match) {
-    console.error(
-      "[booking-engine-new] GHA pid did not match any known property:",
-      decodedPropertyId,
-    );
     return null;
   }
 

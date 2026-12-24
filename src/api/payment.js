@@ -147,7 +147,12 @@ export function redirectToPayment(config, paramvalues, keydata) {
     "staahBaseUrl",
     "payment redirect",
   );
-  return redirectToPaymentRaw(paramvalues, keydata, staahBaseUrl);
+  return redirectToPaymentRaw(
+    paramvalues,
+    keydata,
+    staahBaseUrl,
+    config.secureProxyUrl ? `${config.secureProxyUrl}/redirect` : undefined,
+  );
 }
 
 export { encrypt, encryptHash, decrypt, decryptHashFunction };
