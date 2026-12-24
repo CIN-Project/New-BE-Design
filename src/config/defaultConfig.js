@@ -158,5 +158,12 @@ export const defaultConfig = {
   // the live rates are used. Default null (rates used as they come).
   transformInventory: null,
 
+  // Proxy mode: a same-origin path on the host app (e.g. "/api/be-proxy") that every STAAH, CMS
+  // and members API call goes through. The host app's server route adds the secrets (STAAH
+  // signature secret, rate API key, dbKey, members login, partner key) and the upstream URLs, so
+  // none of them need to be (or should be) in this config, which ships to the browser. "" (default)
+  // = direct calls using the keys/URLs in this config, as before. See README "Proxy mode".
+  proxyUrl: "",
+
   debug: false,
 };

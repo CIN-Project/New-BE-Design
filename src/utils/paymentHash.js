@@ -75,8 +75,10 @@ export function decryptHashFunction(partnerId, partnerKey, data) {
   return result;
 }
 
-export function redirectToPayment(paramvalues, keydata, staahBaseUrl) {
-  const baseUrl = `${staahBaseUrl}/api/th-payment-redirect2`;
+// `actionUrl` (optional) replaces the STAAH th-payment-redirect2 URL as the form's target — proxy
+// mode posts to the host app's own route, which adds the dbKey and forwards the guest to STAAH.
+export function redirectToPayment(paramvalues, keydata, staahBaseUrl, actionUrl) {
+  const baseUrl = actionUrl || `${staahBaseUrl}/api/th-payment-redirect2`;
   // NOT the literal "/?pay-now" real Amritara hardcodes — that unconditionally
   // sends every guest back to the site ROOT on Back, regardless of which
   // page they actually checked out from. Every "Book Now" entry point in

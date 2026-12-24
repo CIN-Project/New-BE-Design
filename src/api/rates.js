@@ -4,6 +4,9 @@ import {
   staahSignedRequest,
   cmsGet,
   cmsPost,
+  cmsBaseFor,
+  dbKeyData,
+  proxyBase,
 } from "./client.js";
 import { signedHeaders } from "../utils/signature.js";
 
@@ -14,7 +17,7 @@ export async function getRoomsRates(
   config,
   { propertyId, checkInDate, checkOutDate, promoCode },
 ) {
-  const base = requireConfig(config, "cmsRoomRatesBaseUrl", "room/rate search");
+  const base = cmsBaseFor(config, "cmsRoomRatesBaseUrl", "room/rate search");
   const client = createRateSearchClient(config);
   const url = `${base}/rates/GetRoomsRates?RequestType=bedata&PropertyId=${propertyId}&Product=yes&CheckInDate=${checkInDate}&CheckOutDate=${checkOutDate}&PromoCode=${promoCode || ""}`;
   const response = await client.get(url);
@@ -26,7 +29,7 @@ export async function getRoomsRates(
  * Signature payload matches Filterbar.js ~1562-1566: JSON.stringify(respTokenKey).
  */
 export function verifyToken(config, respTokenKey) {
-  const dbKey = `dbKey=${requireConfig(config, "tokenDbKey", "token verification")}`;
+  const dbKey = dbKeyData(config, { required: true, feature: "token verification" });
   return staahSignedRequest(
     config,
     "/api/verify-token",
@@ -93,6 +96,16 @@ export async function getInventory(
 const DAY_USE_RATE_PROXY_PATH = "/api/rate-et-dayuse";
 
 async function fetchDayUseRateCalendar(config, { propertyId, fromDate, toDate }) {
+  // Proxy mode: the proxy route signs it and forwards it to the shared day-use host itself.
+  if (proxyBase(config)) {
+    const data = await staahSignedRequest(
+      config,
+      "/api/cin-api/rate-et-dayuse",
+      { selectedPropertyId: propertyId, fromDate, toDate, dayuse: "Y" },
+      { signaturePayload: JSON.stringify(propertyId) },
+    );
+    return data?.PropertyList?.[0]?.DayRate || {};
+  }
   const secret = requireConfig(config, "staahSignatureSecret", "STAAH API calls");
   const headers = await signedHeaders(JSON.stringify(propertyId), secret);
   const res = await fetch(DAY_USE_RATE_PROXY_PATH, {

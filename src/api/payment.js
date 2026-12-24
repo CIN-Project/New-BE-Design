@@ -1,5 +1,5 @@
 import { requireConfig } from "../config/configContext.js";
-import { staahSignedRequest } from "./client.js";
+import { staahSignedRequest, dbKeyData, proxyBase } from "./client.js";
 import {
   redirectToPayment as redirectToPaymentRaw,
   encrypt,
@@ -14,7 +14,7 @@ import {
  * (no extra JSON.stringify wrapper, same style as add-ons/reservation-id).
  */
 export function generateReservationId(config, propertyId) {
-  const dbKey = `dbKey=${requireConfig(config, "tokenDbKey", "reservation ID generation")}`;
+  const dbKey = dbKeyData(config, { required: true, feature: "reservation ID generation" });
   return staahSignedRequest(
     config,
     "/api/reservation-id",
@@ -142,12 +142,36 @@ export function confirmPayment(config, { responseObject, keyData }) {
  * Redirect the browser to STAAH's hosted payment page via a POST form submit.
  */
 export function redirectToPayment(config, paramvalues, keydata) {
+  // Proxy mode: the form posts to the host app's route, which adds the dbKey and sends the guest
+  // on to STAAH's hosted page, so neither the dbKey nor the STAAH URL is in the browser bundle.
+  const proxy = proxyBase(config);
+  if (proxy) {
+    return redirectToPaymentRaw(paramvalues, keydata, "", `${proxy}/payment-redirect`);
+  }
   const staahBaseUrl = requireConfig(
     config,
     "staahBaseUrl",
     "payment redirect",
   );
   return redirectToPaymentRaw(paramvalues, keydata, staahBaseUrl);
+}
+
+/**
+ * Proxy mode only: decrypts a Pay Later card-detail hash (responseJson.hash_key) on the host app's
+ * server, which holds the partner key, and returns the same object decryptHashFunction() would
+ * ({ card_name, card_type, card_exp, … }), or null.
+ */
+export async function decryptPayLaterCard(config, hashKey) {
+  const proxy = proxyBase(config);
+  if (!proxy || !hashKey) return null;
+  const res = await fetch(`${proxy}/decrypt-card`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hash_key: hashKey }),
+  });
+  if (!res.ok) throw new Error(`decrypt-card failed (${res.status})`);
+  const json = await res.json();
+  return json?.result || null;
 }
 
 export { encrypt, encryptHash, decrypt, decryptHashFunction };

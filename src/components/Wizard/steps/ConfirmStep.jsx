@@ -10,8 +10,10 @@ import {
   generateReservationId,
   postPaymentRequest,
   redirectToPayment,
+  decryptPayLaterCard,
 } from "../../../api/payment.js";
 import { postBookingWidged } from "../../../api/tracking.js";
+import { proxyBase, optionalCmsBaseFor } from "../../../api/client.js";
 import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
 import "./ConfirmStep.css";
@@ -303,13 +305,16 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
         resultEntry.form_of_payment = "pay_later";
       }
       if (isPayLaterReturn && parsedResponseJson?.hash_key) {
-        if (config?.partnerKey) {
+        if (config?.partnerKey || proxyBase(config)) {
           try {
-            const decryptedData = decryptHashFunction(
-              parsedResponseJson.partner_id,
-              config.partnerKey,
-              parsedResponseJson.hash_key,
-            );
+            // Proxy mode: decrypted on the host app's server, which holds the partner key.
+            const decryptedData = proxyBase(config)
+              ? await decryptPayLaterCard(config, parsedResponseJson.hash_key)
+              : decryptHashFunction(
+                  parsedResponseJson.partner_id,
+                  config.partnerKey,
+                  parsedResponseJson.hash_key,
+                );
             if (decryptedData) {
               payLaterCard = decryptedData;
               parsedResponseJson.card_name = decryptedData?.card_name;
@@ -1431,7 +1436,7 @@ function postBookingResponse(
   config,
   { reservationNo, reservationJson, bookingDetailsJson },
 ) {
-  const base = config?.cmsBaseUrl;
+  const base = optionalCmsBaseFor(config, "cmsBaseUrl");
   if (!base) return;
 
   fetch(`${base}/api/booking/BookingResponse`, {

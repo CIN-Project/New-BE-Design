@@ -1876,6 +1876,7 @@ export function StayStep({ onRoomsSelected }) {
     config.apiKeyGetRate,
     config.staahBaseUrl,
     config.staahSignatureSecret,
+    config.proxyUrl,
     searchTrigger,
     retryTick,
   ]);

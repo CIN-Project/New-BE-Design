@@ -1,4 +1,21 @@
 import { requireConfig } from "../config/configContext.js";
+import { proxyBase } from "./client.js";
+
+// Proxy mode: members calls go to `${proxyUrl}/members/…`, and the route adds the members API's
+// login (UserId/Password) to the token call itself, so the browser never holds it.
+function membersBaseUrl(config) {
+  const proxy = proxyBase(config);
+  if (proxy) return `${proxy}/members`;
+  return String(requireConfig(config, "membersApiUrl", "member auth")).replace(/\/+$/, "");
+}
+
+function membersLogin(config) {
+  if (proxyBase(config)) return { userId: "", password: "" };
+  return {
+    userId: requireConfig(config, "membersApiUserId", "member auth"),
+    password: requireConfig(config, "membersApiPassword", "member auth"),
+  };
+}
 
 const jpost = async (url, body, token, debug) => {
   const headers = { "Content-Type": "application/json" };
@@ -61,8 +78,7 @@ function createAuthApiV2(config, baseUrl, debug) {
   };
 
   const generateTokenRaw = async () => {
-    const userId = requireConfig(config, "membersApiUserId", "member auth");
-    const password = requireConfig(config, "membersApiPassword", "member auth");
+    const { userId, password } = membersLogin(config);
     const { status, json } = await post("generate-token", { userId, password });
     return { json, headers: {}, status };
   };
@@ -139,19 +155,20 @@ function createAuthApiV2(config, baseUrl, debug) {
 export function createAuthApi(config) {
   const debug = !!config.debug;
   if (config.membersApiFormat === "v2") {
-    const v2BaseUrl = () =>
-      String(requireConfig(config, "membersApiUrl", "member auth")).replace(/\/+$/, "");
+    const v2BaseUrl = () => membersBaseUrl(config);
     return createAuthApiV2(config, v2BaseUrl, debug);
   }
   // Config is validated lazily (per call) rather than at factory-creation
   // time, so mounting <BookingEngineAuthProvider> doesn't require member-auth
   // config from consumers who never touch the loyalty/login flow.
-  const baseUrl = () => requireConfig(config, "membersApiUrl", "member auth");
+  const baseUrl = () =>
+    proxyBase(config)
+      ? membersBaseUrl(config)
+      : requireConfig(config, "membersApiUrl", "member auth");
 
   const generateTokenRaw = async () => {
     const url = baseUrl();
-    const userId = requireConfig(config, "membersApiUserId", "member auth");
-    const password = requireConfig(config, "membersApiPassword", "member auth");
+    const { userId, password } = membersLogin(config);
     const res = await fetch(`${url}/GenerateToken`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

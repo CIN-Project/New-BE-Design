@@ -98,6 +98,7 @@ export function useCalendarRates(
   }, [
     config.staahBaseUrl,
     config.staahSignatureSecret,
+    config.proxyUrl,
     propertyId,
     selfFetchDisabled,
     isDayUse,

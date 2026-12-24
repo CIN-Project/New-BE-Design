@@ -154,13 +154,31 @@ Fonts can also be set via `config` instead of `theme` — see `fontFamily`/`font
 | `primaryColor` / `primaryHoverColor` / `primaryLightColor` | Visual only | Set `--be-color-primary` / `-hover` / `-light` — every button background, price, link, and active-state color in the package reads from these three. No default (package's built-in gold palette renders untouched). |
 | `onAnalyticsEvent` | Analytics | `(name, data) => void`, called at each booking-funnel step so the site can push its own GTM / GA4 / Meta events: `search`, `view_property`, `view_room_rates`, `select_rate`, `begin_payment`, `booking_complete` (`data.status` `"success"`/`"failed"`). Every event carries propertyId, propertyName, checkIn, checkOut, adults, children, rooms, promoCode (the guest's own code only) and currency; no guest personal details are ever passed. A throwing handler is logged and ignored. Full field list in `src/utils/analytics.js`. Default `null` (no calls) |
 | `transformInventory` | Rate search | `(inventoryResponse, { propertyId, fromDate, toDate, promoCode }) => inventoryResponse`, called on every live STAAH inventory response (search, repricing, promo member rates) before anything is priced from it, so the site can adjust rates, e.g. apply a rate-match price to one room and rate plan. Room cards, cart totals, repricing and the payment amount all follow the returned rates. A throwing function is logged and the live rates are used. Default `null` |
-| `debug` | All API calls | Default `false` — logs request/response detail when `true` |
+| `proxyUrl` | All API calls | Same-origin path of the host app's proxy route, e.g. `"/api/be-proxy"`. When set, every STAAH, CMS and members call goes through it, and `staahBaseUrl`, `staahSignatureSecret`, `apiKeyGetRate`, `cmsBaseUrl`, `cmsRoomRatesBaseUrl`, `tokenDbKey`, `partnerKey`, `membersApiUrl`, `membersApiUserId` and `membersApiPassword` are not used and should not be passed. See Proxy mode. Default `""` (direct calls) |
+| `debug` | All API calls | Default `false` |
 
 Every field is optional at the provider level — a missing value only throws when a specific feature that actually needs it is used (e.g. rendering `<SearchBar>` without `apiKeyGetRate` set is fine until a search is submitted), with a clear error naming exactly which config key is missing and why.
 
 ### Security note
 
 `staahSignatureSecret`, `membersApiUserId`, and `membersApiPassword` are real secrets — Amritara's original codebase had these hardcoded directly in client-side source, which this package fixes by making them configuration instead. That fix only holds if **you** don't repeat the mistake: these three values should come from server-only environment variables (no `NEXT_PUBLIC_` prefix) proxied to the client through your own backend or a Next.js Route Handler, not committed to source or exposed via a public env var. The other config keys (base URLs, API keys meant for client use, property list) are fine as `NEXT_PUBLIC_*` values.
+
+Everything in `config` ships to the browser. To keep every key and upstream URL off the client, use proxy mode.
+
+### Proxy mode
+
+Set `proxyUrl` (e.g. `"/api/be-proxy"`) and leave out all the keys and URLs listed against it in the table above. The engine then calls these same-origin routes, and the host app's route adds what's secret on the server:
+
+| Engine request | The host app's route must |
+|---|---|
+| `POST {proxyUrl}/staah{path}`, body `{ method, body, signaturePayload }` | Allow only the STAAH paths the engine uses. Sign `signaturePayload` (HMAC-SHA256 of `JSON.stringify(signaturePayload) + timestamp`, as `utils/signature.js`) into `x-timestamp` / `x-signature`, set `body.keyData` to `dbKey=…` when `body` has a `keyData` field, and send `body` to the STAAH base URL + `path` (`/api/cin-api/rate-et-dayuse` goes to the shared day-use host instead). Return STAAH's status and JSON. |
+| `GET {proxyUrl}/rates{path}?{query}` | Forward to the CMS room-rates base URL with the `x-api-key` header. |
+| `GET` / `POST {proxyUrl}/cms{path}` | Forward to the CMS base URL (allowed paths only). |
+| `POST {proxyUrl}/members/{name}` | Forward to the members API, passing on `Authorization`. For `GenerateToken` / `generate-token`, set the service-account `UserId`/`Password` (`userId`/`password` for v2) in the body. Return the upstream response headers too (v1 reads the token from them). |
+| `POST {proxyUrl}/payment-redirect` (a browser form post: `paramvalues`, `keydata`) | Set `keyData` inside `paramvalues` and `keydata` to `dbKey=…`, then send the browser on to STAAH's `/api/th-payment-redirect2` with the same two fields (e.g. an auto-submitting form). |
+| `POST {proxyUrl}/decrypt-card`, body `{ hash_key }` | Decrypt it with the partner key (AES-128-CBC, key = MD5(partnerKey), IV `000102…0f`, as `utils/paymentHash.js`) and return `{ result: { card_name, card_type, card_exp, … } }`. |
+
+bawahotels-nextjs-new's `src/app/api/be-proxy/[...path]/route.js` is a complete implementation.
 
 ## Components
 

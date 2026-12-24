@@ -1,4 +1,5 @@
 import { getOrCreateSessionId, getCtaCustomerId } from "../utils/session.js";
+import { optionalCmsBaseFor } from "./client.js";
 import { getDeviceInfo, getCachedPublicIp } from "../utils/clientInfo.js";
 import { getStoredAttribution, resolveBookingChannel } from "../utils/attribution.js";
 
@@ -84,7 +85,7 @@ import { getStoredAttribution, resolveBookingChannel } from "../utils/attributio
  *   other ctaName, which is why this defaults to "" here too.
  */
 export async function postBookingWidged(config, params = {}) {
-  const base = config?.cmsBaseUrl;
+  const base = optionalCmsBaseFor(config, "cmsBaseUrl");
   if (!base || typeof window === "undefined") return Promise.resolve();
 
   const ip = await getCachedPublicIp();
