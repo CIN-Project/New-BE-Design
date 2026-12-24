@@ -9,6 +9,7 @@ import { computeStayTotals } from "../../utils/ratePricing.js";
 import { CouponComponent } from "./CouponComponent.js";
 import { DateRangeModal } from "../SearchBar/DateRangeModal.js";
 import { GuestsModal } from "../SearchBar/GuestsModal.js";
+import { useConfig } from "../../config/configContext.js";
 import "./CartOverview.css";
 
 const modifyLinkStyle = {
@@ -75,6 +76,7 @@ function ChevronIcon({ open }) {
  * here and what actually gets charged can never drift apart.
  */
 export function CartOverview({ onModifyRooms, onModifyProperty }) {
+    const config = useConfig();
   const {
     selectedPropertyName,
     selectedStartDate,
@@ -622,7 +624,8 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
         >
           Pay &amp; Confirm Booking <span aria-hidden="true">&rarr;</span>
         </button>
-        <div className="cart-pay-divider" role="separator">
+
+        {/* <div className="cart-pay-divider" role="separator">
           <span>OR</span>
         </div>
         <button
@@ -635,7 +638,27 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
           title={isRatesRefreshing ? "Updating rates…" : undefined}
         >
           Pay Later
-        </button>
+        </button> */}
+
+        {!config?.hidePayLater && (
+  <>
+    <div className="cart-pay-divider" role="separator">
+      <span>OR</span>
+    </div>
+    <button
+      type="submit"
+      form="be-guest-details-form"
+      name="formOfPayment"
+      value="pay_later"
+      className="cart-pay-later-btn"
+      disabled={isRatesRefreshing}
+      title={isRatesRefreshing ? "Updating rates…" : undefined}
+    >
+      Pay Later
+    </button>
+  </>
+)}
+
       </div>
 
       {/* Both modals read/write SearchContext directly (no local copy of

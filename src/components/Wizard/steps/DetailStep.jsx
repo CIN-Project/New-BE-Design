@@ -486,23 +486,23 @@ export function GuestDetailsForm({ onComplete }) {
   //   return () => window.removeEventListener("pagehide", onLeave);
   // });
   // form bhara par Pay dabaye bina chala gaya (tab band YA back)
-const leaveRef = useRef(null);
-const mountedRef = useRef(false);
-leaveRef.current = () => {
-  if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
-    config.onDroppedCart?.(cartData());
-};
-useEffect(() => {
-  mountedRef.current = true;
-  const onLeave = () => leaveRef.current();
-  window.addEventListener("pagehide", onLeave);
-  return () => {
-    window.removeEventListener("pagehide", onLeave);
-    mountedRef.current = false;
-    // dev (StrictMode) ke nakli unmount par na chale
-    setTimeout(() => { if (!mountedRef.current) leaveRef.current(); }, 0);
+  const leaveRef = useRef(null);
+  const mountedRef = useRef(false);
+  leaveRef.current = () => {
+    if (!isProcessing && formData.agreeToTerms && formData.firstName && formData.phone.length === 10)
+      config.onDroppedCart?.(cartData());
   };
-}, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    const onLeave = () => leaveRef.current();
+    window.addEventListener("pagehide", onLeave);
+    return () => {
+      window.removeEventListener("pagehide", onLeave);
+      mountedRef.current = false;
+      // dev (StrictMode) ke nakli unmount par na chale
+      setTimeout(() => { if (!mountedRef.current) leaveRef.current(); }, 0);
+    };
+  }, []);
 
   // Most "Book Now" entry points across a consumer site (mega menu, hotel
   // cards, offers, ...) land here via a direct URL carrying propertyId/
@@ -548,10 +548,17 @@ useEffect(() => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // const formOfPayment =
+    //   e.nativeEvent?.submitter?.value === "pay_later"
+    //     ? "pay_later"
+    //     : "pay_now";
+
     const formOfPayment =
-      e.nativeEvent?.submitter?.value === "pay_later"
+      !config?.hidePayLater && e.nativeEvent?.submitter?.value === "pay_later"
         ? "pay_later"
         : "pay_now";
+
     // PayU mode: the guest still clicks "Pay Now", but the money is collected
     // by PayU (not STAAH), so the reservation is staged with STAAH the same way
     // Pay Later does (th-payment-request2, no STAAH gateway) and only confirmed
@@ -1580,7 +1587,8 @@ useEffect(() => {
           >
             Confirm &amp; Pay
           </button>
-          <div className="be-mobile-pay-divider" role="separator">
+
+          {/* <div className="be-mobile-pay-divider" role="separator">
             <span>OR</span>
           </div>
           <button
@@ -1592,7 +1600,26 @@ useEffect(() => {
             title={stay.isRatesRefreshing ? "Updating rates…" : undefined}
           >
             Pay Later
-          </button>
+          </button> */}
+
+          {!config?.hidePayLater && (
+            <>
+              <div className="be-mobile-pay-divider" role="separator">
+                <span>OR</span>
+              </div>
+              <button
+                type="submit"
+                name="formOfPayment"
+                value="pay_later"
+                className="be-mobile-pay-later-btn"
+                disabled={stay.isRatesRefreshing}
+                title={stay.isRatesRefreshing ? "Updating rates…" : undefined}
+              >
+                Pay Later
+              </button>
+            </>
+          )}
+
         </div>
 
         <div className="be-trust-badges-row">
