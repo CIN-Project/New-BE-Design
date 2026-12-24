@@ -26,8 +26,6 @@ import { captureAttributionFromSearchParams } from "./attribution.js";
  * but can't be resolved" (missing param, bad pid, unknown property) — the
  * two cases aren't distinguished in the return value since either way the
  * caller's only real option is the same: fall back to the normal flow.
- * Each failure reason is still console.error'd individually so it's not
- * silent.
  *
  * @param {{ get(key: string): string | null }} searchParams
  * @param {Array<{staahPropertyId, propertyName, cityName, cityId}>} [properties]
@@ -88,9 +86,6 @@ export function resolveGhaDeepLink(searchParams, properties) {
     .filter(([, v]) => v === null || v === "")
     .map(([k]) => k);
   if (missing.length > 0) {
-    console.error(
-      `[booking-engine-new] GHA URL missing required parameter(s): ${missing.join(", ")}`,
-    );
     return null;
   }
 
@@ -98,7 +93,6 @@ export function resolveGhaDeepLink(searchParams, properties) {
   try {
     decodedPropertyId = decodeBase64(pid);
   } catch (err) {
-    console.error("[booking-engine-new] GHA pid could not be decoded:", err);
     return null;
   }
 
@@ -106,10 +100,6 @@ export function resolveGhaDeepLink(searchParams, properties) {
     (p) => String(p?.staahPropertyId) === String(decodedPropertyId),
   );
   if (!match) {
-    console.error(
-      "[booking-engine-new] GHA pid did not match any known property:",
-      decodedPropertyId,
-    );
     return null;
   }
 

@@ -154,6 +154,5 @@ export async function postBookingWidged(config, params = {}) {
     // Fire-and-forget, exactly like every real call site (none of them
     // await/handle a failure) — a lost tracking beacon should never
     // surface to the guest or block anything.
-    console.error("[booking-engine-new] postBookingWidged failed (non-fatal):", err);
   });
 }

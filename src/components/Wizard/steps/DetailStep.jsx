@@ -210,7 +210,6 @@ export function GuestDetailsForm({ onComplete }) {
         setEarlyCheckinOptions(options);
       })
       .catch((err) => {
-        console.error("[booking-engine-new] Failed to load early check-in options", err);
         if (!cancelled) setEarlyCheckinOptions([]);
         setEarlyCheckinPropertyId(null); // try again next time
       });
@@ -588,7 +587,6 @@ export function GuestDetailsForm({ onComplete }) {
       String(p.staahPropertyId) === String(selectedPropertyId) ||
       String(p.propertyId) === String(selectedPropertyId),
   );
-  console.log("resolvedProperty",resolvedProperty)
   const resolvedPropertyPhone =
     selectedPropertyPhone ?? resolvedProperty?.phone ?? null;
   const resolvedPropertyEmail =
@@ -619,10 +617,6 @@ export function GuestDetailsForm({ onComplete }) {
     // payment/confirm. Off: the current flow (Hotel Collect, no redirect, straight to confirmation).
     const payLaterViaGateway =
       formOfPayment === "pay_later" && config?.payLaterViaGateway === true;
-    console.log(
-      `[PAYMENT-FLOW] DetailStep.jsx: handleSubmit (${formOfPayment === "pay_later" ? "Pay Later" : "Pay Now"} clicked)`,
-      { selectedPropertyId, payLaterViaGateway },
-    );
      // Same-day Day Use cut-off (config.dayUseSameDayCutoffHour), checked again here in IST: a room
     // picked before the cut-off can't be booked after it (tab left open, slow checkout).
     if (
@@ -632,13 +626,11 @@ export function GuestDetailsForm({ onComplete }) {
         startDate: selectedStartDate,
       })
     ) {
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — same-day Day Use cut-off passed (IST)");
       toast.error(dayUseCutoffMessage(config?.dayUseSameDayCutoffHour));
       return;
     }
     const proceedResult = proceedToPay(selectedRoom);
     if (proceedResult !== "success") {
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — proceedToPay check failed (room/guest mismatch)");
       // Ported from DetailStep.js's handleSubmit (~1364-1372) — real
       // Amritara passes proceedToPay's own returned failure STRING directly
       // as ctaName (it's always one of: "Select your room(s)", "One or
@@ -653,7 +645,6 @@ export function GuestDetailsForm({ onComplete }) {
       return;
     }
     if (!validate()) {
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: BLOCKED — form validation failed", { errors });
       const formEl = document.getElementById("be-guest-details-form");
       if (formEl) {
         const header = document.querySelector(".main-header");
@@ -691,7 +682,6 @@ export function GuestDetailsForm({ onComplete }) {
         throw reservationErr;
       }
       const reservationId = reservationResp?.reservation_id;
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: generateReservationId result", { reservationResp, reservationId });
       if (!reservationId) {
         trackCta("Fetch reservation ID", {
           apiName: "reservation-id",
@@ -885,7 +875,6 @@ export function GuestDetailsForm({ onComplete }) {
           first_name: formData.firstName || "",
           last_name: formData.lastName || "",
           price: dateRange.map((date, dateIndex) => {
-
             const nightEntry = nightByDateKey.get(date);
             const dateAmountAfterTax = nightEntry
               ? nightEntry.amount + nightEntry.totalTaxes
@@ -1125,17 +1114,12 @@ export function GuestDetailsForm({ onComplete }) {
         form_of_payment: formOfPayment,
       };
 
-      console.log(
-        `[PAYMENT-FLOW] DetailStep.jsx: calling postPaymentRequest (${formOfPayment === "pay_later" ? "/api/th-payment-request2" : "/api/th-payment-request"})`,
-        { reservationId, amount: finalRequestData2.amount, formOfPayment },
-      );
       const paymentResp = await postPaymentRequest(config, {
         finalRequestData2,
         reservationPayload: payload,
         keyData: finalKeyData,
         formOfPayment,
       });
-      console.log("[PAYMENT-FLOW] DetailStep.jsx: postPaymentRequest result", { paymentResp });
       // Ported from DetailStep.js's handleJson (~787-1334) — beacon covers
       // both outcomes of the th-payment-request call (this package's own
       // equivalent of real Amritara's PaymentRequest endpoint).
@@ -1154,16 +1138,6 @@ export function GuestDetailsForm({ onComplete }) {
         );
       }
 
-      console.log(
-        "[PAYMENT-FLOW] DetailStep.jsx: saving be_bookingData snapshot",
-        {
-          hasSelectedRoom: Array.isArray(selectedRoom),
-          selectedRoomLength: Array.isArray(selectedRoom)
-            ? selectedRoom.length
-            : null,
-          selectedRoom,
-        },
-      );
       sessionStorage.setItem(
         "be_bookingData",
         JSON.stringify({
@@ -1300,10 +1274,8 @@ export function GuestDetailsForm({ onComplete }) {
           // sessionStorage unavailable - non-fatal.
         }
         onComplete?.();
-        console.log("[PAYMENT-FLOW] DetailStep.jsx: pay_later via gateway — redirecting to STAAH hosted page (th-payment-redirect2)", { reservationId, paramvalues });
         redirectToPayment(config, paramvalues, resolvedKeyData);
       } else if (formOfPayment === "pay_later") {
-        console.log("[PAYMENT-FLOW] DetailStep.jsx: pay_later detected — skipping STAAH redirect, formatting th-payment-request2 response for confirmation");
         try {
           // th-payment-request2 already staged the reservation with payment_type="Hotel Collect"
           // Extract all data from th-payment-request2 response
@@ -1336,16 +1308,9 @@ export function GuestDetailsForm({ onComplete }) {
             }]
           };
 
-          console.log("[PAYMENT-FLOW] DetailStep.jsx: formatting pay_later response", {
-            fromThPayment: responseJson,
-            formatted: formattedResponse.result[0].responseJson,
-          });
-
           window.sessionStorage.setItem("be_paymentResponse", JSON.stringify(formattedResponse));
           window.sessionStorage.setItem("payLaterMode", "true");
-          console.log("[PAYMENT-FLOW] DetailStep.jsx: formatted pay_later response stored in sessionStorage", { formattedResponse });
         } catch (e) {
-          console.error("[PAYMENT-FLOW] DetailStep.jsx: failed to store pay_later response", e);
         }
         onComplete?.();
         // Navigate with pay-now marker to trigger mount-time restoration, Wizard will detect payLaterMode and jump to step 4
@@ -1356,11 +1321,9 @@ export function GuestDetailsForm({ onComplete }) {
       } else {
         // Pay now: proceed with STAAH gateway redirect as normal
         onComplete?.();
-        console.log("[PAYMENT-FLOW] DetailStep.jsx: redirecting browser to STAAH hosted payment page NOW", { reservationId, formOfPayment, staahBaseUrl: config?.staahBaseUrl, paramvalues });
         redirectToPayment(config, paramvalues, resolvedKeyData);
       }
     } catch (err) {
-      console.error("[PAYMENT-FLOW] DetailStep.jsx: handleSubmit FAILED before reaching payment gateway", err);
       setIsProcessing(false);
       toast.error(err?.message || "Payment failed. Please try again.");
       // Ported from DetailStep.js's handleSubmit catch block (~1484-1489) —

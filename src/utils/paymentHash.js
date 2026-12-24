@@ -77,7 +77,6 @@ export function decryptHashFunction(partnerId, partnerKey, data) {
 
 export function redirectToPayment(paramvalues, keydata, staahBaseUrl) {
   const baseUrl = `${staahBaseUrl}/api/th-payment-redirect2`;
-  console.log("[PAYMENT-FLOW] paymentHash.js: submitting hidden form to STAAH", { baseUrl, currentUrlBeforeReplace: window.location.href });
   // NOT the literal "/?pay-now" real Amritara hardcodes — that unconditionally
   // sends every guest back to the site ROOT on Back, regardless of which
   // page they actually checked out from. Every "Book Now" entry point in
@@ -133,6 +132,5 @@ export function redirectToPayment(paramvalues, keydata, staahBaseUrl) {
   form.appendChild(input1);
   form.appendChild(input2);
   document.body.appendChild(form);
-  console.log("[PAYMENT-FLOW] paymentHash.js: form.submit() called — browser should now navigate to STAAH");
   form.submit();
 }

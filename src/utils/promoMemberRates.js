@@ -51,7 +51,6 @@ export async function fetchPromoMemberInventory(config, { propertyId, propertyNa
     });
     return Array.isArray(data?.Product) ? data.Product[0]?.Rooms || [] : [];
   } catch (err) {
-    console.warn("booking-engine-new: member promo rates unavailable", err);
     return null;
   }
 }

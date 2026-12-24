@@ -281,7 +281,6 @@ export function AddOnsStep() {
         });
       })
       .catch((err) => {
-        console.error("[booking-engine-new] Failed to load add-ons", err);
         // Try again next time the step shows.
         setAddonPropertyId(null);
         postBookingWidged(config, {

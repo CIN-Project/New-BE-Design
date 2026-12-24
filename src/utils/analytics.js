@@ -30,7 +30,6 @@ export function emitAnalyticsEvent(config, name, data = {}) {
   try {
     handler(name, { currency: "INR", ...data });
   } catch (err) {
-    console.error(`[booking-engine-new] onAnalyticsEvent("${name}") threw (ignored):`, err);
   }
 }
 

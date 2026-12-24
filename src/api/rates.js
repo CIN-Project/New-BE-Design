@@ -68,7 +68,6 @@ export async function getInventory(
       }) ?? data
     );
   } catch (err) {
-    console.error("[booking-engine-new] config.transformInventory failed; using the live rates.", err);
     return data;
   }
 }
@@ -142,10 +141,6 @@ export async function getDayRateCalendar(
     try {
       return await fetchDayUseRateCalendar(config, { propertyId, fromDate, toDate });
     } catch (err) {
-      console.warn(
-        "booking-engine-new: rate-et-dayuse failed, falling back to rate-et for calendar pricing",
-        err,
-      );
     }
   }
   const data = await staahSignedRequest(

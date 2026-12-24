@@ -4,12 +4,6 @@ const jpost = async (url, body, token, debug) => {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  if (debug)
-    console.log("[booking-engine-new/auth] POST", url, {
-      hasToken: !!token,
-      body,
-    });
-
   const res = await fetch(url, {
     method: "POST",
     headers,
@@ -33,7 +27,6 @@ const jpost = async (url, body, token, debug) => {
     error: text || "HTTP error",
   };
 
-  if (debug) console.log("[booking-engine-new/auth] RESP", url, out);
   return out;
 };
 
@@ -46,7 +39,6 @@ function createAuthApiV2(config, baseUrl, debug) {
     const url = `${baseUrl()}/${path}`;
     const headers = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (debug) console.log("[booking-engine-new/auth] POST", url, { hasToken: !!token, body });
     let res;
     let json = null;
     try {
@@ -55,7 +47,6 @@ function createAuthApiV2(config, baseUrl, debug) {
     } catch {
       /* noop — handled below */
     }
-    if (debug) console.log("[booking-engine-new/auth] RESP", url, res?.status, json);
     return { status: res?.status ?? 0, json };
   };
   // Token rejected (401) → errorCode 1008, the same code AuthContext refreshes the token on.
@@ -223,11 +214,6 @@ export function createAuthApi(config) {
         }
       }
     } catch (e) {
-      if (debug)
-        console.warn(
-          "[booking-engine-new/auth] GetCountry failed (non-fatal):",
-          e,
-        );
     }
 
     const variants = [];
