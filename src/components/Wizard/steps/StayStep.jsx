@@ -12,6 +12,7 @@ import { addPromoMemberRates, fetchPromoMemberInventory } from "../../../utils/p
 import { postBookingWidged } from "../../../api/tracking.js";
 import { emitAnalyticsEvent, guestTotals, roomMinRate } from "../../../utils/analytics.js";
 import { decodeBase64 } from "../../../utils/base64.js";
+import { RichText, richTextItems, richTextPlain } from "../../../utils/richText.js";
 import {
   normalizeRateName,
   getGuestRateFromObp,
@@ -69,43 +70,6 @@ import "./StayStep.css";
  *    ~5605); populated by the merge's `uniqueRatePlans` result below.
  */
 
-const HTML_ENTITIES = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  rsquo: "’",
-  lsquo: "‘",
-  rdquo: "”",
-  ldquo: "“",
-  ndash: "–",
-  mdash: "—",
-  hellip: "…",
-};
-
-/** Decodes named/numeric HTML entities without relying on `document` (this
- * runs during SSR too, for a client component's first render). */
-function decodeHtmlEntities(text = "") {
-  return text
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
-      String.fromCharCode(parseInt(code, 16)),
-    )
-    .replace(
-      /&([a-z]+);/gi,
-      (match, name) => HTML_ENTITIES[name.toLowerCase()] ?? match,
-    );
-}
-
-function stripHtmlTags(html = "") {
-  return decodeHtmlEntities(html)
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 // A source item is often already numbered ("1. 15% discount...") — stripped
 // here since the render always generates its own sequential "N." prefix
 // (see .be-rate-card-inclusion-item below), so an already-numbered source
@@ -114,35 +78,20 @@ function stripLeadingNumber(text) {
   return text.replace(/^\d+[.)]\s*/, "").trim();
 }
 
+// The rate's inclusions (RateDescription) as list items: its list items (<li>, or "•" / "1." lines in
+// plain text), else its paragraphs (STAAH often sends numbered <p>s), else its sentences.
 function extractInclusionItems(rate) {
   const html = rate?.RateDescription || "";
-  const liMatches = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
-    .map((m) => stripLeadingNumber(stripHtmlTags(m[1])))
-    .filter(Boolean);
-  if (liMatches.length) return liMatches.slice(0, 10);
-
-  // Real STAAH descriptions are often numbered <p> paragraphs rather than
-  // an actual <ul>/<li> list ("<p>1. 15% discount...</p><p>2. Free
-  // Wi-Fi</p>") — matched here as its own case, before falling through to
-  // the generic plain-text splitter below. That splitter breaks on ANY
-  // sentence-ending period (`(?<=[.;])\s+`), which a leading "1." itself
-  // satisfies — splitting "1." off as its own 2-character fragment that
-  // the length>2 filter then silently drops, stripping the numbering from
-  // every item and leaving unnumbered fragments instead.
-  const pMatches = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-    .map((m) => stripLeadingNumber(stripHtmlTags(m[1])))
-    .filter(Boolean);
-  if (pMatches.length) return pMatches.slice(0, 10);
-
-  const plain = stripHtmlTags(html);
+  const items = richTextItems(html).map(stripLeadingNumber).filter(Boolean);
+  if (items.length > 1) return items.slice(0, 10);
+  const plain = items[0] || "";
   if (plain) {
     const parts = plain
-      .split(/(?<=[.;])\s+|\n+/)
-      .map((s) => stripLeadingNumber(s.trim()))
-      .filter((s) => s.length > 2);
+      .split(/(?<=[.;])\s+/)
+      .map((part) => stripLeadingNumber(part.trim()))
+      .filter((part) => part.length > 2);
     if (parts.length) return parts.slice(0, 8);
   }
-
   return [];
 }
 
@@ -251,7 +200,7 @@ function RoomDetailsModal({ room, onClose }) {
 
   const sizeLabel = parseRoomSize(room.RoomSize);
   const beddingLabel = formatBedding(room.Bedding);
-  const fullDescription = stripHtmlTags(room.RoomDescription || "");
+  const roomDescription = room.RoomDescription || "";
   const amenityGroups = Object.entries(room.RoomAmenities || {}).filter(
     ([, items]) => Array.isArray(items) && items.length,
   );
@@ -297,9 +246,8 @@ function RoomDetailsModal({ room, onClose }) {
 
           <h4 className="be-room-modal-desc-header">Room Overview</h4>
 
-          {fullDescription && (
-            <p className="be-room-modal-desc">{fullDescription}</p>
-          )}
+          {/* Paragraphs, lists, bold/italic/underline kept from the HTML or plain-text description. */}
+          <RichText text={roomDescription} className="be-room-modal-desc" />
 
           {amenityGroups.map(([category, items]) => (
             <div className="be-room-modal-amenity-group" key={category}>
@@ -943,7 +891,7 @@ function RoomRow({
   const isBookable = room?.MinInventory > 0 && !forceSoldOut;
   const gridRef = useRef(null);
   const expandWrapperRef = useRef(null);
-  const fullDescription = stripHtmlTags(room?.RoomDescription || "");
+  const fullDescription = richTextPlain(room?.RoomDescription || "");
   const showNav = standardEntries.length > 3;
   const sizeLabel = parseRoomSize(room?.RoomSize);
   const beddingLabel = formatBedding(room?.Bedding);
