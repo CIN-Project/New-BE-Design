@@ -74,6 +74,11 @@ export const defaultConfig = {
   // the Member Rate row's "Save ₹…" (and the cart's "You Saved") is also counted off the struck-through
   // price instead of off the standard price. False keeps the Standard Rate row without it.
   showStandardRateSavings: false,
+  // When true, the Member Rate row's "% OFF" is the member discount on the standard price (e.g. "5% OFF"
+  // whether or not the rate also has an offer). Its struck-through price and "Save ₹…" stay the same.
+  // False works it out from the struck-through price, like the Standard Rate row (offer + member, e.g.
+  // a 10% offer plus 5% member shows "14% OFF").
+  memberPercentOffStandard: false,
   // When true, the room selection step marks the best available option: the single cheapest
   // bookable rate plan (standard rate, total for the searched stay and guests) across every room
   // shown. That rate card gets a highlighted border and a bestAvailableLabel ribbon, and its room

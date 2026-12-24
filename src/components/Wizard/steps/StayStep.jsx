@@ -599,9 +599,11 @@ function savingsPercent(totals) {
  *    ₹7,167 (struck)   ₹6,307
  *    12% OFF           for 1 night
  *  The strike and "% OFF" column only appear when the rate has savings. */
-function RatePrice({ totals, nights, isDayUse }) {
+// `percentOff` replaces the "% OFF" worked out from the struck-through price (the member row's
+// discount on the standard rate, with config.memberPercentOffStandard).
+function RatePrice({ totals, nights, isDayUse, percentOff }) {
   const hasSavings = totals.totalSavings > 0;
-  const percent = hasSavings ? savingsPercent(totals) : 0;
+  const percent = percentOff ?? (hasSavings ? savingsPercent(totals) : 0);
   return (
     <span className="be-rate-price-grid">
       {hasSavings && (
@@ -832,7 +834,20 @@ function RateCard({
               <span
                 className={`be-rate-option-price be-member-price${animating ? " be-unlocking-flash" : ""}`}
               >
-                <RatePrice totals={memberTotals} nights={nights} isDayUse={isDayUse} />
+                <RatePrice
+                  totals={memberTotals}
+                  nights={nights}
+                  isDayUse={isDayUse}
+                  percentOff={
+                    config.memberPercentOffStandard && standardTotals.totalCartValue > 0
+                      ? Math.round(
+                          ((standardTotals.totalCartValue - memberTotals.totalCartValue) /
+                            standardTotals.totalCartValue) *
+                            100,
+                        )
+                      : undefined
+                  }
+                />
                 {memberTotals.extraChildCartValue > 0 && (
                   <div className="be-rate-extra-child-price">
                     Child Price: &#8377;{formatMoney(memberTotals.extraChildCartValue)}
