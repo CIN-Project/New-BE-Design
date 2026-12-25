@@ -1176,6 +1176,38 @@ export function GuestDetailsForm({ onComplete }) {
         form_of_payment: formOfPayment,
       });
 
+      // if (isPayU) {
+      //   const staged = paymentResp?.result?.[0] || paymentResp || {};
+      //   const stagedJson = staged?.responseJson || paymentResp?.responseJson || {};
+      //   const pendingResponse = {
+      //     result: [{
+      //       form_of_payment: "pay_now",
+      //       responseJson: {
+      //         ...stagedJson,
+      //         reservation_id: stagedJson?.reservation_id || reservationId,
+      //         amount: stagedJson?.amount !== undefined ? String(stagedJson.amount) : grandTotal.toString(),
+      //         currency: stagedJson?.currency || "INR",
+      //         property_id: stagedJson?.property_id || selectedPropertyId?.toString(),
+      //         partner_id: stagedJson?.partner_id || config?.partnerId || "7", // pay_later me bhi yahi fallback hai
+      //         ipn_flag: stagedJson?.ipn_flag ?? "0",                          // test ke liye, value developer se confirm karo
+      //       },
+      //       reservationJson: staged?.reservationJson || null,
+      //       bookingDetailsJson: staged?.bookingDetailsJson || null,
+      //     }],
+      //   };
+      //   window.sessionStorage.setItem("be_payuPending", JSON.stringify(pendingResponse));
+      //   onComplete?.();
+      //   await redirectToPayU(config, {
+      //     reservationId,
+      //     amount: grandTotal,
+      //     firstname: formData.firstName || "Guest",
+      //     email: formData.email || "",
+      //     phone: formData.phone || "",
+      //     productinfo: selectedPropertyName || "Hotel Booking",
+      //   });
+      //   return;
+      // }
+
       if (isPayU) {
         const staged = paymentResp?.result?.[0] || paymentResp || {};
         const stagedJson = staged?.responseJson || paymentResp?.responseJson || {};
@@ -1196,10 +1228,16 @@ export function GuestDetailsForm({ onComplete }) {
           }],
         };
         window.sessionStorage.setItem("be_payuPending", JSON.stringify(pendingResponse));
+
+        const amountToken = stagedJson?.amountToken;
+        if (!amountToken) {
+          throw new Error("Payment could not be verified. Please try again.");
+        }
+
         onComplete?.();
         await redirectToPayU(config, {
           reservationId,
-          amount: grandTotal,
+          amountToken,
           firstname: formData.firstName || "Guest",
           email: formData.email || "",
           phone: formData.phone || "",
@@ -1211,11 +1249,12 @@ export function GuestDetailsForm({ onComplete }) {
       // For pay_later, skip STAAH gateway entirely — create properly formatted payment response
       // from th-payment-request2 data, then jump to confirmation step
       if (stagingMode === "pay_later") {
+        let responseJson; // hoisted: PayU block (neeche, try ke baahar) ko bhi isi value ki zaroorat hai
         try {
           // th-payment-request2 already staged the reservation with payment_type="Hotel Collect"
           // Extract all data from th-payment-request2 response
           const thPaymentResp = paymentResp?.result?.[0] || paymentResp;
-          const responseJson = thPaymentResp?.responseJson || paymentResp;
+          responseJson = thPaymentResp?.responseJson || paymentResp;
 
           // For pay_later, populate ALL required fields from th-payment-request2 response
           // These fields are sent to /api/payment/confirm to finalize the booking
@@ -1259,11 +1298,29 @@ export function GuestDetailsForm({ onComplete }) {
           // what's needed to confirm the booking when they come back.
           if (isPayU) throw e;
         }
+
+        // if (isPayU) {
+        //   onComplete?.();
+        //   await redirectToPayU(config, {
+        //     reservationId,
+        //     amount: grandTotal,
+        //     firstname: formData.firstName || "Guest",
+        //     email: formData.email || "",
+        //     phone: formData.phone || "",
+        //     productinfo: selectedPropertyName || "Hotel Booking",
+        //   });
+        //   return;
+        // }
+
         if (isPayU) {
+          const amountToken = responseJson?.amountToken;
+          if (!amountToken) {
+            throw new Error("Payment could not be verified. Please try again.");
+          }
           onComplete?.();
           await redirectToPayU(config, {
             reservationId,
-            amount: grandTotal,
+            amountToken,
             firstname: formData.firstName || "Guest",
             email: formData.email || "",
             phone: formData.phone || "",
@@ -1271,6 +1328,8 @@ export function GuestDetailsForm({ onComplete }) {
           });
           return;
         }
+
+
         onComplete?.();
         // Navigate with pay-now marker to trigger mount-time restoration, Wizard will detect payLaterMode and jump to step 4
         const marker = new URLSearchParams(window.location.search);
