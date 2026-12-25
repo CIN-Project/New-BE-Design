@@ -1229,7 +1229,9 @@ export function GuestDetailsForm({ onComplete }) {
         };
         window.sessionStorage.setItem("be_payuPending", JSON.stringify(pendingResponse));
 
-        const amountToken = stagedJson?.amountToken;
+        // STAAH apne response mein data wapas nahi bhejta, isliye amountToken
+        // top-level par hota hai (paymentResp.amountToken), stagedJson ke andar nahi.
+        const amountToken = paymentResp?.amountToken;
         if (!amountToken) {
           throw new Error("Payment could not be verified. Please try again.");
         }
