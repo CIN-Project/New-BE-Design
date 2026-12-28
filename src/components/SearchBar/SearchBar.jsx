@@ -441,6 +441,7 @@ export function SearchBar({
     postBookingWidged(config, {
       ctaName: "Search Click",
       propertyId: search.selectedPropertyId,
+      propertyName: search.selectedPropertyName || "",
       cityId: search.selectedCityId,
       checkIn: formatIsoDate(search.selectedStartDate),
       checkOut: formatIsoDate(search.selectedEndDate),

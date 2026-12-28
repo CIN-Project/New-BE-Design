@@ -1453,6 +1453,7 @@ export function StayStep({ onRoomsSelected }) {
     postBookingWidged(config, {
       ctaName,
       propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName || "",
       cityId: selectedCityId,
       checkIn: checkInParam,
       checkOut: checkOutParam,

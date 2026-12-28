@@ -31,6 +31,8 @@ export {
   captureAttributionFromSearchParams,
   getStoredAttribution,
   resolveBookingChannel,
+  captureLandingChannel,
+  getLandingChannel,
 } from "./utils/attribution.js";
 export { postBookingWidged } from "./api/tracking.js";
 export { verifyVoiceBotInventoryAndPay } from "./utils/voiceBot.js";

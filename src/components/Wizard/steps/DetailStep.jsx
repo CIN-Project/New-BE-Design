@@ -22,7 +22,7 @@ import { realRateId, resolveMemberPromoCode } from "../../../utils/promoMemberRa
 import { postBookingWidged } from "../../../api/tracking.js";
 import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
-import { getStoredAttribution, resolveBookingChannel } from "../../../utils/attribution.js";
+import { getStoredAttribution, logUtmSource, resolveBookingChannel } from "../../../utils/attribution.js";
 import { resolvePaymentOptions } from "../../../utils/paymentOptions.js";
 import { getEarlyCheckinOptions } from "../../../api/rates.js";
 import { normalizeEarlyCheckinOptions } from "../../../utils/earlyCheckin.js";
@@ -328,6 +328,7 @@ export function GuestDetailsForm({ onComplete }) {
     postBookingWidged(config, {
       ctaName,
       propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName || "",
       cityId: selectedCityId,
       checkIn: formatIsoDate(selectedStartDate),
       checkOut: formatIsoDate(selectedEndDate),
@@ -1063,7 +1064,8 @@ export function GuestDetailsForm({ onComplete }) {
             : formatIsoDate(selectedEndDate),
           promoCode: promoCodeContext,
           sessionId: bookingSessionId,
-          utm_source: resolvedUtmSource,
+          // CIN BookingDetailsJson (CMS) only, never the STAAH payload above.
+          utm_source: logUtmSource(resolvedUtmSource, resolvedBookingChannel),
           utm_medium: storedAttr.utmMedium || "",
           utm_campaign: storedAttr.utmCampaign || "",
           source: storedAttr.source || "",

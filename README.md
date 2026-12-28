@@ -180,6 +180,17 @@ Set `proxyUrl` (e.g. `"/api/be-proxy"`) and leave out all the keys and URLs list
 
 bawahotels-nextjs-new's `src/app/api/be-proxy/[...path]/route.js` is a complete implementation.
 
+### Organic SEO vs Direct attribution (`cin_ch`)
+
+Bookings with no campaign signal (no GHA, `gclid`, `fbclid` or `utm_source`) used to be logged as one `organic` bucket. The engine now splits them using the guest's landing channel, kept in the first-party `cin_ch` cookie (30 days, first touch):
+
+- **Hotel website:** add the CIN attribution snippet (Zero-Risk Attribution Kit, Step 1) to every page's `<head>`. It sets `cin_ch` and adds `?cin_ch=` to Book Now links.
+- **Engine:** reads `?cin_ch=` from the URL or the `cin_ch` cookie. When the engine itself is on the landing page it also detects the channel with the same rules (except `referral`, which only the website snippet can tell).
+- **Where it is saved:** only as the last fallback of `resolveBookingChannel()`, into the CMS logs: `BookingChannel` / `Utm_source` of the CTA log (`tbl_CtaLog`) and `bookingChannel` / `utm_source` in `BookingDetailsJson` (`tbl_BookingResponse`). GHA, Paid, Meta and UTM attribution always win.
+- **Not changed:** the STAAH reservation payload (its `utm_source` stays `""` or `"GoogleListing"`), rates and payment.
+
+Values: `organic_seo`, `direct`, `ai_search`, `paid_search`, `meta_ads`, `referral`, `email`, `gha`, `gha_free`. With no `cin_ch` at all the channel stays `organic`, as before. `getLandingChannel()` and `captureLandingChannel()` are exported for host apps.
+
 ## Components
 
 | Component | Purpose |

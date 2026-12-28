@@ -195,6 +195,7 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
         postBookingWidged(config, {
           ctaName,
           propertyId: parsedBookingData?.selectedPropertyId,
+          propertyName: parsedBookingData?.property?.PropertyName || "",
           cityId: parsedBookingData?.selectedCityId,
           checkIn: (parsedBookingData?.selectedStartDate || "").slice(0, 10),
           checkOut: (parsedBookingData?.selectedEndDate || "").slice(0, 10),
@@ -583,6 +584,7 @@ export function ConfirmStep({ homeUrl: homeUrlProp, onRetry, onBackToCart }) {
       postBookingWidged(config, {
         ctaName,
         propertyId: bookingData?.selectedPropertyId,
+        propertyName: bookingData?.property?.PropertyName || "",
         cityId: bookingData?.selectedCityId,
         checkIn: (bookingData?.selectedStartDate || "").slice(0, 10),
         checkOut: (bookingData?.selectedEndDate || "").slice(0, 10),

@@ -47,6 +47,96 @@ function safeWriteCookie(name, value) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Organic SEO vs Direct split (CIN "Zero-Risk Attribution Kit").
+// Bookings with no campaign signal used to all fall into one "organic"
+// bucket. The guest's true landing channel is now kept in a first-party
+// `cin_ch` cookie, set by the kit's snippet on the hotel website, by a
+// `?cin_ch=` on the Book Now link, or by the same detection running here
+// when the engine itself is on the landing page. It is used ONLY as the
+// last fallback in resolveBookingChannel(), so GHA / Paid / Meta / UTM
+// attribution always wins, and it only reaches the CMS logs (CtaLog and
+// BookingDetailsJson), never the STAAH reservation (its utm_source stays
+// "" or "GoogleListing", see DetailStep.jsx).
+// ---------------------------------------------------------------------------
+const LANDING_COOKIE = "cin_ch";
+const LANDING_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days, same as the kit
+const LANDING_CHANNELS = new Set([
+  "organic_seo",
+  "direct",
+  "ai_search",
+  "paid_search",
+  "meta_ads",
+  "referral",
+  "email",
+  "gha",
+  "gha_free",
+]);
+
+function normalizeLandingChannel(value) {
+  const v = String(value || "").trim().toLowerCase();
+  return LANDING_CHANNELS.has(v) ? v : "";
+}
+
+/** The guest's landing channel from the `cin_ch` cookie, or "". */
+export function getLandingChannel() {
+  return normalizeLandingChannel(safeReadCookie(LANDING_COOKIE));
+}
+
+// Same rules as the kit's website snippet, so every site reports the same values.
+function detectLandingChannel(params, referrer) {
+  const r = String(referrer || "").toLowerCase();
+  const get = (k) => params.get(k) || "";
+  const explicit = normalizeLandingChannel(get("cin_ch"));
+  if (explicit) return explicit;
+  if (get("gclid") || /cpc|ppc|paidsearch/i.test(get("utm_medium"))) return "paid_search";
+  if (get("fbclid") || /facebook|instagram|meta/i.test(get("utm_source"))) return "meta_ads";
+  if (/chatgpt|openai|perplexity|claude.ai|gemini.google|copilot/i.test(r + get("utm_source"))) return "ai_search";
+  if (/google.|bing.|yahoo.|duckduckgo.|ecosia./i.test(r)) return "organic_seo";
+  if (/email|newsletter|mail/i.test(get("utm_medium") || get("utm_source"))) return "email";
+  if (!r) return "direct";
+  // Unlike the website snippet, "referral" is NOT inferred here: when the
+  // engine runs on its own domain, the hotel's website is the referrer and
+  // every booking would wrongly count as a referral. Real referrals still
+  // arrive via the website snippet's cin_ch cookie / ?cin_ch= on Book Now.
+  return "";
+}
+
+/**
+ * Records the landing channel once (first touch, like the kit's snippet):
+ * an existing `cin_ch` cookie is never replaced, except by an explicit
+ * `?cin_ch=` on the URL (that is how the hotel website hands its value to an
+ * engine running on another domain). Fail-safe: any error is ignored.
+ */
+export function captureLandingChannel() {
+  if (typeof window === "undefined" || typeof document === "undefined") return "";
+  try {
+    const url = new URL(window.location.href);
+    const fromUrl = normalizeLandingChannel(url.searchParams.get("cin_ch"));
+    const existing = getLandingChannel();
+    if (existing && !fromUrl) return existing;
+    const channel =
+      fromUrl || detectLandingChannel(url.searchParams, document.referrer);
+    if (channel && channel !== existing) {
+      document.cookie = `${LANDING_COOKIE}=${encodeURIComponent(channel)}; Path=/; Max-Age=${LANDING_MAX_AGE_SECONDS}; SameSite=Lax`;
+    }
+    return channel || existing;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * For the CMS logs only: when the booking channel came from the landing
+ * channel and there is no real utm_source, the landing channel is also
+ * written as the utm_source (the kit's "UtmSource / Channel column").
+ */
+export function logUtmSource(utmSource, bookingChannel) {
+  if (utmSource) return utmSource;
+  const landing = getLandingChannel();
+  return landing && bookingChannel === landing ? landing : "";
+}
+
 export function resolveBookingChannel(attr = {}) {
   const utmSource = String(attr.utmSource || attr.utm_source || "").trim().toLowerCase();
   const utmMedium = String(attr.utmMedium || attr.utm_medium || "").trim().toLowerCase();
@@ -82,7 +172,9 @@ export function resolveBookingChannel(attr = {}) {
   if (utmSource) {
     return utmSource;
   }
-  return "organic";
+  // No campaign signal: use the guest's landing channel (organic_seo /
+  // direct / ai_search / ...) instead of one shared "organic" bucket.
+  return getLandingChannel() || "organic";
 }
 
 function readRawStored() {
@@ -174,6 +266,7 @@ export function captureAttributionFromSearchParams(searchParams) {
 
 export function captureAttributionFromWindow() {
   if (typeof window === "undefined") return getStoredAttribution();
+  captureLandingChannel();
   try {
     const sp = new URLSearchParams(window.location.search || "");
     return captureAttributionFromSearchParams(sp);
@@ -204,6 +297,6 @@ export function getStoredAttribution() {
     gclid: "",
     fbclid: "",
     pid: "",
-    bookingChannel: "organic",
+    bookingChannel: resolveBookingChannel({}),
   };
 }

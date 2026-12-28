@@ -1,7 +1,7 @@
 import { getOrCreateSessionId, getCtaCustomerId } from "../utils/session.js";
 import { optionalCmsBaseFor } from "./client.js";
 import { getDeviceInfo, getCachedPublicIp } from "../utils/clientInfo.js";
-import { getStoredAttribution, resolveBookingChannel } from "../utils/attribution.js";
+import { getStoredAttribution, logUtmSource, resolveBookingChannel } from "../utils/attribution.js";
 
 /**
  * Fire-and-forget CTA/lifecycle tracking beacon — ported from Filterbar.js's
@@ -78,12 +78,34 @@ import { getStoredAttribution, resolveBookingChannel } from "../utils/attributio
  * @param {string} [params.utmSource] - real's `utm_source` (SearchContext's
  *   `utmSource`, set only by a resolved Google Hotel Ads deep-link — see
  *   ghaDeepLink.js). Sent as "" for every non-GHA booking, matching real.
+ * @param {string} [params.propertyName] - the hotel's name, sent as PropertyName.
  * @param {string} [params.customField1] - real's CustomField1: only ever
  *   set to the freshly-generated reservation_id, only on the "Pay Now
  *   Click"/"Pay Later Click" beacon fired right after
  *   generateReservationId resolves (DetailStep.js ~1392) — "" for every
  *   other ctaName, which is why this defaults to "" here too.
  */
+// PropertyName for the CTA log. Steps that know the hotel's name pass it as
+// params.propertyName; it is remembered (per browser tab) for that
+// propertyId, so calls that only know the id (promo code check, add-ons
+// fetch...) still send the right name.
+const PROPERTY_NAME_KEY = "be_cta_property_name";
+function resolvePropertyName(propertyId, propertyName) {
+  const id = propertyId != null ? String(propertyId) : "";
+  const name = String(propertyName || "").trim();
+  try {
+    if (name && id && id !== "0") {
+      window.sessionStorage?.setItem(PROPERTY_NAME_KEY, JSON.stringify({ id, name }));
+      return name;
+    }
+    if (name) return name;
+    const saved = JSON.parse(window.sessionStorage?.getItem(PROPERTY_NAME_KEY) || "null");
+    return saved && id && saved.id === id ? saved.name : "";
+  } catch {
+    return name;
+  }
+}
+
 export async function postBookingWidged(config, params = {}) {
   const base = optionalCmsBaseFor(config, "cmsBaseUrl");
   if (!base || typeof window === "undefined") return Promise.resolve();
@@ -134,11 +156,20 @@ export async function postBookingWidged(config, params = {}) {
     ApiMessage: params.apiMessage || "",
     CustomerGuid: params.customerGuid || ctaCustomerId,
     WebsiteGuid: ctaCustomerId,
-    Utm_source: resolvedUtmSource,
+    // CMS log only: the landing channel fills an empty utm_source.
+    Utm_source: logUtmSource(resolvedUtmSource, resolvedBookingChannel),
     Utm_medium: resolvedUtmMedium,
     Utm_campaign: resolvedUtmCampaign,
+    // Same values under the names the BookingWidged API added (CIN, for the
+    // UtmSource / UtmMedium / UtmCampaign / TrafficSource / BookingChannel /
+    // PropertyName columns). The Utm_* names above are kept so nothing that
+    // still reads them breaks.
+    UtmSource: logUtmSource(resolvedUtmSource, resolvedBookingChannel),
+    UtmMedium: resolvedUtmMedium,
+    UtmCampaign: resolvedUtmCampaign,
     TrafficSource: resolvedTrafficSource,
     BookingChannel: resolvedBookingChannel,
+    PropertyName: resolvePropertyName(params.propertyId, params.propertyName),
     ChainName: config?.chainName || "",
     ChainId: Number(config?.chainId) || 0,
     LowestRate: 0.0,
