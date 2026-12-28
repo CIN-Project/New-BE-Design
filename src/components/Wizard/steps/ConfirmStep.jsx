@@ -13,6 +13,7 @@ import {
   decryptPayLaterCard,
 } from "../../../api/payment.js";
 import { postBookingWidged } from "../../../api/tracking.js";
+import { bookingResponseAttribution } from "../../../utils/attribution.js";
 import { proxyBase, optionalCmsBaseFor } from "../../../api/client.js";
 import { emitAnalyticsEvent, guestTotals } from "../../../utils/analytics.js";
 import { getCachedPublicIp } from "../../../utils/clientInfo.js";
@@ -1448,7 +1449,11 @@ function postBookingResponse(
       reservationNo,
       reservationJson: JSON.stringify(reservationJson || {}),
       bookingDetailsJson: JSON.stringify(bookingDetailsJson || {}),
+      // Separate columns the BookingResponse API added (CIN). CMS only:
+      // reservationJson above, the STAAH record, is left exactly as it was.
+      ...bookingResponseAttribution(bookingDetailsJson),
     }),
   }).catch((err) => {
   });
 }
+

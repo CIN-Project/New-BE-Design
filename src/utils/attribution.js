@@ -300,3 +300,41 @@ export function getStoredAttribution() {
     bookingChannel: resolveBookingChannel({}),
   };
 }
+
+/**
+ * utmSource / utmMedium / trafficSource / bookingChannel / bookingStatus for
+ * the BookingResponse API. Prefers what was saved with the booking at
+ * checkout (BookingDetailsJson: utm_source, utm_medium, source,
+ * bookingChannel; or the be_bookingData snapshot's utmSource/bookingChannel)
+ * and falls back to the stored landing attribution. This is only sent
+ * once STAAH has confirmed the booking (ConfirmStep.jsx's confirmedSuccess branch),
+ * so bookingStatus is always "Confirmed".
+ */
+export function bookingResponseAttribution(details) {
+  const d = details && typeof details === "object" ? details : {};
+  const pick = (...values) => {
+    for (const v of values) {
+      if (v != null && String(v).trim() !== "") return String(v).trim();
+    }
+    return "";
+  };
+  try {
+    const stored = getStoredAttribution();
+    const bookingChannel = pick(d.bookingChannel, stored.bookingChannel) || resolveBookingChannel({});
+    return {
+      utmSource: pick(d.utm_source, d.utmSource) || logUtmSource(stored.utmSource, bookingChannel),
+      utmMedium: pick(d.utm_medium, d.utmMedium, stored.utmMedium),
+      trafficSource: pick(d.source, d.trafficSource, stored.source),
+      bookingChannel,
+      bookingStatus: "Confirmed",
+    };
+  } catch {
+    return {
+      utmSource: pick(d.utm_source, d.utmSource),
+      utmMedium: pick(d.utm_medium, d.utmMedium),
+      trafficSource: pick(d.source, d.trafficSource),
+      bookingChannel: pick(d.bookingChannel),
+      bookingStatus: "Confirmed",
+    };
+  }
+}
