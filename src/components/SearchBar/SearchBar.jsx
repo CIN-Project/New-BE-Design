@@ -469,7 +469,7 @@ export function SearchBar({
     search.commitSearch();
     // Every search click starts room selection over from scratch — clears
     // whatever room/rate was picked on every slot (keeping only the slot's
-    // id/adults/children, i.e. the same empty shape
+    // id/adults/children/childAges/infantAge, i.e. the same empty shape
     // useSyncSelectedRoomsWithSearch.js gives a brand-new slot) and jumps
     // back to Room 1. This is a deliberate product decision (explicitly
     // requested): a guest who clicks Search — whether it's their first
@@ -485,6 +485,8 @@ export function SearchBar({
         id: slot.id,
         adults: slot.adults,
         children: slot.children,
+        childAges: slot.childAges,
+        infantAge: slot.infantAge,
         roomId: "",
         roomName: "",
         roomImage: null,

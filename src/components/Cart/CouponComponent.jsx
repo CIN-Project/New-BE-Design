@@ -177,7 +177,14 @@ export function CouponComponent({ isOpen, onClose }) {
             type="text"
             value={code}
             maxLength={PROMO_CODE_MAX_LENGTH}
-            onChange={(e) => setCode(e.target.value)}
+            // Fixed while verifying, so the result shown always belongs to the code in the field.
+            readOnly={isSubmitting}
+            onChange={(e) => {
+              setCode(e.target.value);
+              // An error is about the code that was applied: editing or clearing the field removes it.
+              setError("");
+              setPromoCodeError("");
+            }}
             placeholder="Enter Code"
             style={{
               flex: 1,
