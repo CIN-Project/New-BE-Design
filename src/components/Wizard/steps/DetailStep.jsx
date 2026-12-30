@@ -229,21 +229,38 @@ export function GuestDetailsForm({ onComplete }) {
   // price, and that price is just the add-on's unit price times how many units the hotel considers it.
   // Falls back to the slot's own `hours` field only if the add-on has no price to divide by. Replaces
   // only this one add-on entry (by AddonId) each time, leaving any other add-on untouched.
+  //
+  // Charged per ROOM (hotel's rule: 2 rooms with an 8 AM slot = 2 × the slot price), once for the stay
+  // (check-in day only), regardless of how many guests are in each room: one entry per search room,
+  // each carried on that room's own check-in night in the STAAH payload (roomNightAddons) and on the
+  // voucher (RoomNo), so it's taxed with that room's own first night.
+  const earlyCheckinRoomCount = Math.max(1, searchRooms?.length || selectedRoom?.length || 1);
   useEffect(() => {
     if (!earlyCheckinEnabled || !earlyCheckinAddon) return;
     setSelectedAddOns((prev) => {
       const others = (prev || []).filter((a) => a?.AddonId !== earlyCheckinAddon.AddonId);
       const unitPrice = addonDisplayPrice(earlyCheckinAddon) || 0;
       const amount = selectedEarlyCheckinSlot?.amount;
-      const quantity =
-        unitPrice > 0 && amount > 0
-          ? Math.round(amount / unitPrice)
-          : selectedEarlyCheckinSlot?.hours;
+      const hours = selectedEarlyCheckinSlot?.hours;
+      const quantity = unitPrice > 0 && amount > 0 ? Math.round(amount / unitPrice) : hours;
       if (!(quantity > 0)) return others;
-      return [...others, { ...earlyCheckinAddon, roomIndex: 0, quantity, oneTimeCharge: true }];
+      // foldIntoRoomRate: the money is charged inside each room's own check-in-night rate, so GST
+      // follows the room's 5%/18% slab on room rate + early check-in (hotel's example: ₹7,200 + ₹500 =
+      // ₹7,700 → 18% on ₹7,700). STAAH still gets an Addons line with the hours, at zero amount
+      // (addonPricing.js's roomNightAddons). Flat per room, never per guest (addonLines).
+      const perRoom = Array.from({ length: earlyCheckinRoomCount }, (_, roomIndex) => ({
+        ...earlyCheckinAddon,
+        roomIndex,
+        quantity,
+        oneTimeCharge: true,
+        foldIntoRoomRate: true,
+        foldAmount: amount > 0 ? amount : 0,
+        earlyCheckinHours: hours > 0 ? hours : quantity,
+      }));
+      return [...others, ...perRoom];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot]);
+  }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot, earlyCheckinRoomCount]);
 
   // 13 hourly slots, 10 AM through 10 PM — same range as Filterbar.js's
   // reference implementation.
@@ -723,6 +740,7 @@ export function GuestDetailsForm({ onComplete }) {
           selectedRoom,
           selectedStartDate,
           selectedEndDate,
+          selectedAddOns,
           addonAmountTotal,
           addonTaxTotal,
         });
@@ -796,10 +814,21 @@ export function GuestDetailsForm({ onComplete }) {
             ? adults - room.maxAdult
             : 0;
 
+        // Early check-in's ₹ amount is folded into this room's own check-in-night rate (GST-slab
+        // correctness — see getRoomNightlyBreakdown's doc comment), same as computeStayTotals above,
+        // so the per-night STAAH payload built below agrees with the total the guest was shown.
+        const earlyCheckinAmountForRoom = (selectedAddOns || []).reduce(
+          (sum, addon) =>
+            (addon?.roomIndex ?? 0) === index && addon?.foldIntoRoomRate
+              ? sum + (Number(addon?.foldAmount) || 0)
+              : sum,
+          0,
+        );
         const nightlyBreakdown = getRoomNightlyBreakdown(
           room,
           nights || 1,
           surcharge.extraChildren || 0,
+          earlyCheckinAmountForRoom,
         );
         const nightByDateKey = new Map(
           nightlyBreakdown.nights

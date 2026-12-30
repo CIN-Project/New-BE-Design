@@ -7,6 +7,15 @@
 //               "D" / "Q" = per unit (Rate)
 //
 // A chosen add-on is the STAAH add-on plus `roomIndex` (which search room it's for) and `quantity`.
+//
+// foldIntoRoomRate: true (DetailStep.jsx's early-check-in entries) means this add-on's real ₹ amount
+// (`foldAmount`) is charged through its own room's night-0 rate instead — STAAH's own GST-slab rule
+// (5% under ₹7,500, 18% at/over it, computed on the combined room+add-on pre-tax amount, same formula
+// utils/ratePricing.js already uses for an extra child) means this add-on can't be taxed on its own
+// flat rate without risking the wrong slab. roomNightAddons below still sends an Addons-array line for
+// it (STAAH's own config calls it a quantity-based add-on and wants the requested hour count,
+// `earlyCheckinHours`, to show up there) but with zero amount/tax, since that money and its tax already
+// live in the room line.
 
 /** The `.INR` entry of a Rate / AdultRate / ChildRate array. */
 function inrRate(rateArray) {
@@ -37,7 +46,10 @@ export function addonPriceUnit(addon) {
  */
 export function addonLines(addon, adults, children) {
   const quantity = Number(addon?.quantity) || 1;
-  if (addon?.Applicable === "G") {
+  // An early-check-in entry (DetailStep.jsx) is a flat per-room charge the guest explicitly picked a
+  // quantity for, never a per-guest one — skip the usual adults/children multiplication even if the
+  // hotel's own STAAH add-on happens to be configured Applicable "G" (per guest).
+  if (addon?.Applicable === "G" && !addon?.oneTimeCharge) {
     return [
       ["Adult", inrRate(addon?.AdultRate) || inrRate(addon?.Rate), adults * quantity],
       ["Children", inrRate(addon?.ChildRate), children * quantity],
@@ -100,6 +112,23 @@ export function roomNightAddons(selectedAddOns, { roomIndex, nightIndex, adults,
         ((addon?.Type === "R" && !addon?.locked && !addon?.oneTimeCharge) || nightIndex === 0),
     )
     .map((addon) => {
+      if (addon?.foldIntoRoomRate) {
+        const quantity = String(Number(addon?.earlyCheckinHours ?? addon?.quantity) || 1);
+        return {
+          AddonId: addon?.AddonId ?? "",
+          AddonName: addon?.AddonName ?? "",
+          AddonType: addon?.Type ?? "",
+          PriceType: addon?.Applicable ?? "",
+          AmountAfterTax: "0.00",
+          Base: {
+            Quantity: quantity,
+            AmountAfterTax: "0.00",
+            Tax: "0.00",
+            Taxes: [],
+            PricePerUnit: "0",
+          },
+        };
+      }
       const sections = {};
       let amount = 0;
       for (const [name, rate, units] of addonLines(addon, adults, children)) {

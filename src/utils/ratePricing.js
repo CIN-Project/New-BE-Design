@@ -574,26 +574,48 @@ function nightsBetween(startDate, endDate) {
  * ExtraChildRate.Tax's own NON-gst entries are preserved alongside it
  * rather than dropped, also matching Amritara's filter
  * (`!tax.Name.toLowerCase().includes("gst")`).
+ *
+ * `earlyCheckinAmount` (DetailStep.jsx's foldIntoRoomRate add-on entries, via computeStayTotals below)
+ * is a one-time, check-in-night-only charge the hotel's own STAAH config wants added straight into
+ * that single night's room rate rather than billed as its own add-on line — confirmed against a real
+ * example from the hotel: a ₹7,200 room rate plus a ₹500 early check-in charge is a ₹7,700 "total
+ * fare", which crosses the ₹7,500 GST-slab boundary and must be taxed at 18% on the full ₹7,700 (not
+ * 5% on the ₹7,200 room portion plus 18% on the ₹500 add-on separately). So it's folded into the
+ * EARLIEST night only, using the exact same slab formula extraChildren already uses just below.
  */
-export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, extraChildren = 0) {
+export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, extraChildren = 0, earlyCheckinAmount = 0) {
   const dateEntries = Object.entries(selectedRoomEntry?.packageRateList || {});
 
   if (dateEntries.length === 0) {
-    const amount = parseFloat(selectedRoomEntry?.packageRate) || 0;
-    const afterTax = Number(selectedRoomEntry?.roomRateWithTax) || 0;
-    const tax = Math.max(0, afterTax - amount);
-    return {
-      baseTotal: amount * fallbackNights,
-      taxTotal: tax * fallbackNights,
-      taxByName: tax > 0 ? { GST: tax * fallbackNights } : {},
-      nights: Array.from({ length: fallbackNights }, () => ({
+    const plainAmount = parseFloat(selectedRoomEntry?.packageRate) || 0;
+    const afterTaxBase = Number(selectedRoomEntry?.roomRateWithTax) || 0;
+    const plainTax = Math.max(0, afterTaxBase - plainAmount);
+    const night0Amount = plainAmount + (earlyCheckinAmount || 0);
+    const night0Tax =
+      earlyCheckinAmount > 0
+        ? night0Amount >= 7500
+          ? Math.round(night0Amount * 0.18)
+          : Math.round(night0Amount * 0.05)
+        : plainTax;
+    const nights = Array.from({ length: fallbackNights }, (_, i) => {
+      const nightAmount = i === 0 ? night0Amount : plainAmount;
+      const nightTax = i === 0 ? night0Tax : plainTax;
+      return {
         dateKey: null,
         date: null,
-        amount,
-        tax,
-        totalTaxes: tax,
-        taxLines: tax > 0 ? [{ name: "GST", amount: tax }] : [],
-      })),
+        amount: nightAmount,
+        tax: nightTax,
+        totalTaxes: nightTax,
+        taxLines: nightTax > 0 ? [{ name: "GST", amount: nightTax }] : [],
+      };
+    });
+    const baseTotal = nights.reduce((sum, n) => sum + n.amount, 0);
+    const taxTotal = nights.reduce((sum, n) => sum + n.tax, 0);
+    return {
+      baseTotal,
+      taxTotal,
+      taxByName: taxTotal > 0 ? { GST: taxTotal } : {},
+      nights,
     };
   }
 
@@ -607,17 +629,21 @@ export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, e
     }
   };
 
-  const nights = dateEntries
-    .map(([dateKey, dateData]) => {
+  const sortedEntries = dateEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+  const nights = sortedEntries
+    .map(([dateKey, dateData], index) => {
       const guestRate = getGuestRateFromObp(dateData?.OBP, selectedRoomEntry?.adults);
-      const amount = parseFloat(guestRate?.RateBeforeTax || "0");
+      const baseAmount = parseFloat(guestRate?.RateBeforeTax || "0");
+      const earlyCheckinForNight = index === 0 ? earlyCheckinAmount || 0 : 0;
+      const amount = baseAmount + earlyCheckinForNight;
 
       let taxLines;
-      if (extraChildren >= 1) {
+      if (extraChildren >= 1 || earlyCheckinForNight > 0) {
         const amountChild = parseFloat(dateData?.ExtraChildRate?.RateBeforeTax) || 0;
-        const price = amount + amountChild * extraChildren;
+        const price = baseAmount + amountChild * extraChildren + earlyCheckinForNight;
         const gstAmount = price >= 7500 ? Math.round(price * 0.18) : Math.round(price * 0.05);
-        const nonGstExtraChildLines = Array.isArray(dateData?.ExtraChildRate?.Tax)
+        const nonGstExtraChildLines = extraChildren >= 1 && Array.isArray(dateData?.ExtraChildRate?.Tax)
           ? dateData.ExtraChildRate.Tax
               .filter((t) => !String(t?.Name || "").toLowerCase().includes("gst"))
               .map((t) => ({ name: t.Name, amount: parseFloat(t.Amount) || 0 }))
@@ -642,8 +668,7 @@ export function getRoomNightlyBreakdown(selectedRoomEntry, fallbackNights = 1, e
         totalTaxes: tax,
         taxLines,
       };
-    })
-    .sort((a, b) => (a.dateKey < b.dateKey ? -1 : a.dateKey > b.dateKey ? 1 : 0));
+    });
 
   return { baseTotal, taxTotal, taxByName, nights };
 }
@@ -689,9 +714,27 @@ export function computeSelectionSavings(
   return Math.max(0, Math.round(standardTotals.totalCartValue - memberTotals.totalCartValue));
 }
 
-export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEndDate, addonAmountTotal, addonTaxTotal }) {
+export function computeStayTotals({
+  selectedRoom,
+  selectedStartDate,
+  selectedEndDate,
+  selectedAddOns,
+  addonAmountTotal,
+  addonTaxTotal,
+}) {
   const nights = nightsBetween(selectedStartDate, selectedEndDate);
   const rooms = (selectedRoom || []).filter((r) => r?.roomId);
+
+  // A foldIntoRoomRate add-on (DetailStep.jsx's early check-in) is charged through its own room's
+  // rate rather than as a separate add-on line (see getRoomNightlyBreakdown's doc comment for why —
+  // GST-slab correctness) — addonAmountTotal/addonTaxTotal above have already excluded it
+  // (AddOnsStep.jsx), so this is its only route into the total.
+  const earlyCheckinByRoomIndex = (selectedAddOns || []).reduce((acc, addon) => {
+    if (!addon?.foldIntoRoomRate) return acc;
+    const roomIndex = addon?.roomIndex ?? 0;
+    acc[roomIndex] = (acc[roomIndex] || 0) + (Number(addon?.foldAmount) || 0);
+    return acc;
+  }, {});
 
   // computeRoomSurcharge runs first per room so its (correctly-cased)
   // extraChildren can be handed to getRoomNightlyBreakdown — see that
@@ -700,7 +743,7 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
   const roomSurchargesByRoom = rooms.map((r) => computeRoomSurcharge(r));
   const roomBreakdowns = rooms.map((r, i) => ({
     room: r,
-    ...getRoomNightlyBreakdown(r, nights, roomSurchargesByRoom[i].extraChildren),
+    ...getRoomNightlyBreakdown(r, nights, roomSurchargesByRoom[i].extraChildren, earlyCheckinByRoomIndex[i]),
   }));
 
   const totalSavings = rooms.reduce((sum, r) => sum + (parseFloat(r?.savings) || 0), 0);
@@ -742,6 +785,12 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
   const taxesAndFeesTotal = gstTotal + extraChargeTotal;
   const grandTotal = roomBaseCost + gstTotal + extraChargeTotal + addonAmount;
   const gstPercent = roomBaseCost > 0 ? Math.round((roomTaxTotal / roomBaseCost) * 100) : 0;
+  // Display only: early check-in money lives inside each room's check-in-night rate (so its GST
+  // follows the room's slab), but the cart shows it under "Stay Add-ons" — not inside the room price —
+  // so Room charges + Add-ons + Taxes still add up to grandTotal. grandTotal/gstTotal are unchanged.
+  const earlyCheckinTotal = Object.values(earlyCheckinByRoomIndex).reduce((sum, v) => sum + (v || 0), 0);
+  const roomBaseCostDisplay = roomBaseCost - earlyCheckinTotal;
+  const addonAmountDisplay = addonAmount + earlyCheckinTotal;
 
   const allDateKeys = Array.from(
     new Set(roomBreakdowns.flatMap((rb) => rb.nights.map((n) => n.dateKey).filter(Boolean))),
@@ -766,17 +815,19 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
 
     return {
       date,
-      rooms: roomBreakdowns.map((rb) => {
+      rooms: roomBreakdowns.map((rb, roomIndex) => {
         const nightEntry = isFallback ? rb.nights[i] : rb.nights.find((n) => n.dateKey === dateKeyOrIndex);
+        const earlyCheckinShownAsAddon =
+          nightEntry && nightEntry === rb.nights[0] ? earlyCheckinByRoomIndex[roomIndex] || 0 : 0;
         return {
           roomId: rb.room.roomId,
           roomName: rb.room.roomName,
-          amount: nightEntry?.amount ?? 0,
+          amount: (nightEntry?.amount ?? 0) - earlyCheckinShownAsAddon,
           tax: nightEntry?.tax ?? 0,
           taxLines: nightEntry?.taxLines ?? [],
         };
       }),
-      addonAmount: i === 0 ? addonAmount : 0,
+      addonAmount: i === 0 ? addonAmountDisplay : 0,
       addonTax: i === 0 ? addonTaxTotal || 0 : 0,
     };
   });
@@ -784,14 +835,14 @@ export function computeStayTotals({ selectedRoom, selectedStartDate, selectedEnd
   return {
     nights,
     rooms,
-    roomBaseCost,
+    roomBaseCost: roomBaseCostDisplay,
     roomTaxTotal,
     roomSurcharges,
     extraChargeTotal,
     extraChildChargeTotal,
     extraAdultChargeTotal,
     totalSavings,
-    addonAmount,
+    addonAmount: addonAmountDisplay,
     addonTax: addonTaxTotal || 0,
     gstTotal,
     // Real tax lines by STAAH's own Name (or the extra-child GST-slab
