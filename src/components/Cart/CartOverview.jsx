@@ -594,7 +594,12 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                         children: searchRoom.children ?? 0,
                         nights: nights || 1,
                       });
-                      const quantity = Number(addon?.quantity) > 1 ? ` × ${addon.quantity}` : "";
+                      // Early check-in shows its time, not its STAAH unit count ("at 10 AM", not "× 3").
+                      const quantity = addon?.earlyCheckinTime
+                        ? ` at ${addon.earlyCheckinTime}`
+                        : Number(addon?.quantity) > 1
+                          ? ` × ${addon.quantity}`
+                          : "";
                       const room = (searchRooms?.length || 0) > 1 ? ` (Room ${roomIndex + 1})` : "";
                       return (
                         <div className="cart-night-line" key={`${roomIndex}-${addon?.AddonId}`}>

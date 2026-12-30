@@ -157,5 +157,7 @@ export function addonSummary(addon, { adults, children, nights }) {
     Quantity: String(Number(addon?.quantity) || 1),
     RoomNo: (addon?.roomIndex ?? 0) + 1,
     AmountAfterTax: (amount + tax).toFixed(2),
+    // Early check-in only (DetailStep.jsx): the chosen arrival time, for the voucher's label.
+    ...(addon?.earlyCheckinTime ? { CheckinTime: addon.earlyCheckinTime } : {}),
   };
 }

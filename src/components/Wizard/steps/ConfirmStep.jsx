@@ -933,7 +933,11 @@ function SuccessReceipt({ responseJson, bookingData, homeUrl, siteName, formOfPa
     if (typeof addon === "string") return addon;
     const name = addon?.AddonName || addon?.name || "";
     if (!name) return "";
-    const quantity = Number(addon?.Quantity) > 1 ? ` × ${addon.Quantity}` : "";
+    const quantity = addon?.CheckinTime
+      ? ` at ${addon.CheckinTime}`
+      : Number(addon?.Quantity) > 1
+        ? ` × ${addon.Quantity}`
+        : "";
     const room = rooms.length > 1 && addon?.RoomNo ? ` (Room ${addon.RoomNo})` : "";
     return `${name}${quantity}${room}`;
   });

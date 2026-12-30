@@ -182,7 +182,10 @@ export function GuestDetailsForm({ onComplete }) {
   } = search;
   const { user } = useBookingEngineAuth();
   const [isDayUseTimePickerOpen, setIsDayUseTimePickerOpen] = useState(false);
-  const [wantsEarlyCheckin, setWantsEarlyCheckin] = useState(false);
+  // Starts ON when a slot is already chosen (the slot lives in the cart, this toggle only on this
+  // step): a guest who picked a time, went "Back to Rooms" and returned must see their early check-in
+  // still on, with its time — not a switched-off toggle while the charge silently stays in the cart.
+  const [wantsEarlyCheckin, setWantsEarlyCheckin] = useState(() => !!selectedEarlyCheckinSlot);
 
   useEffect(() => {
     if (!isDayUse) setIsDayUseTimePickerOpen(false);
@@ -240,8 +243,10 @@ export function GuestDetailsForm({ onComplete }) {
     setSelectedAddOns((prev) => {
       const others = (prev || []).filter((a) => a?.AddonId !== earlyCheckinAddon.AddonId);
       const unitPrice = addonDisplayPrice(earlyCheckinAddon) || 0;
-      const amount = selectedEarlyCheckinSlot?.amount;
-      const hours = selectedEarlyCheckinSlot?.hours;
+      // Only while the toggle is ON and a time is picked; otherwise every early check-in entry is removed.
+      const slot = wantsEarlyCheckin ? selectedEarlyCheckinSlot : null;
+      const amount = slot?.amount;
+      const hours = slot?.hours;
       const quantity = unitPrice > 0 && amount > 0 ? Math.round(amount / unitPrice) : hours;
       if (!(quantity > 0)) return others;
       // foldIntoRoomRate: the money is charged inside each room's own check-in-night rate, so GST
@@ -256,11 +261,14 @@ export function GuestDetailsForm({ onComplete }) {
         foldIntoRoomRate: true,
         foldAmount: amount > 0 ? amount : 0,
         earlyCheckinHours: hours > 0 ? hours : quantity,
+        // Shown instead of "× quantity" in the cart and voucher ("Early CheckIn at 10 AM"); the quantity
+        // itself is still what STAAH gets.
+        earlyCheckinTime: String(slot?.time || "").replace(/\.\s*$/, "").trim(),
       }));
       return [...others, ...perRoom];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot, earlyCheckinRoomCount]);
+  }, [earlyCheckinEnabled, earlyCheckinAddon?.AddonId, selectedEarlyCheckinSlot, wantsEarlyCheckin, earlyCheckinRoomCount]);
 
   // 13 hourly slots, 10 AM through 10 PM — same range as Filterbar.js's
   // reference implementation.
