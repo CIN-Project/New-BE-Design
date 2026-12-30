@@ -249,17 +249,15 @@ export function GuestDetailsForm({ onComplete }) {
       const hours = slot?.hours;
       const quantity = unitPrice > 0 && amount > 0 ? Math.round(amount / unitPrice) : hours;
       if (!(quantity > 0)) return others;
-      // foldIntoRoomRate: the money is charged inside each room's own check-in-night rate, so GST
-      // follows the room's 5%/18% slab on room rate + early check-in (hotel's example: ₹7,200 + ₹500 =
-      // ₹7,700 → 18% on ₹7,700). STAAH still gets an Addons line with the hours, at zero amount
-      // (addonPricing.js's roomNightAddons). Flat per room, never per guest (addonLines).
+      // Tax-free (hotel’s latest rule): charged as a plain per-room add-on with the hotel’s own STAAH
+      // add-on tax (₹0 for this add-on), NOT folded into the room’s check-in-night rate — so GST is the
+      // same with or without early check-in. (foldIntoRoomRate support stays in ratePricing.js/
+      // addonPricing.js but is unused.) Flat per room, never per guest (addonLines).
       const perRoom = Array.from({ length: earlyCheckinRoomCount }, (_, roomIndex) => ({
         ...earlyCheckinAddon,
         roomIndex,
         quantity,
         oneTimeCharge: true,
-        foldIntoRoomRate: true,
-        foldAmount: amount > 0 ? amount : 0,
         earlyCheckinHours: hours > 0 ? hours : quantity,
         // Shown instead of "× quantity" in the cart and voucher ("Early CheckIn at 10 AM"); the quantity
         // itself is still what STAAH gets.
