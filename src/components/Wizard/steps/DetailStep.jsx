@@ -1536,7 +1536,7 @@ export function GuestDetailsForm({ onComplete }) {
             style={{ fontSize: "0.82rem", color: "#666", cursor: "pointer" }}
           >
             I agree to the{" "}
-            <a href="/privacy-policy" target="_blank" rel="noreferrer">
+            <a href="/alwar-hotels/privacy-policy" target="_blank" rel="noreferrer">
               privacy policy
             </a>
           </label>
