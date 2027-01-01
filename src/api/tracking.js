@@ -178,10 +178,21 @@ export async function postBookingWidged(config, params = {}) {
     CustomField1: params.customField1 || "",
   };
 
+  // config.transformTrackingPayload: the site's own extra or replaced fields, or its own copy of the
+  // event. Never lets a throwing function break the booking.
+  let finalPayload = payload;
+  if (typeof config?.transformTrackingPayload === "function") {
+    try {
+      finalPayload = config.transformTrackingPayload(payload, params) ?? payload;
+    } catch {
+      finalPayload = payload;
+    }
+  }
+
   return fetch(`${base}/api/tracker/BookingWidged`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(finalPayload),
   }).catch((err) => {
     // Fire-and-forget, exactly like every real call site (none of them
     // await/handle a failure) — a lost tracking beacon should never

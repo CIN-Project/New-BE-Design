@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { useConfig } from "../../../config/configContext.js";
+import { resolveHotelFlag, useConfig } from "../../../config/configContext.js";
 import { useSearchContext } from "../../../context/SearchContext.js";
 import { useStayContext } from "../../../context/StayContext.js";
 import { useCartContext } from "../../../context/CartContext.js";
@@ -18,6 +18,7 @@ import {
   getGuestRateFromObp,
   findMemberRatePlan,
   computeRatePlanTotals,
+  computeStayTotals,
   buildRoomSelection,
   validateGuestLimits,
   validateRoomInventorySelection,
@@ -614,6 +615,7 @@ function RateCard({
   animating,
   user,
   isBestAvailable = false,
+  highlightLabel = "",
 }) {
   const config = useConfig();
   const { memberMapping, memberRate, memberRatePlan } = findMemberRatePlan(
@@ -683,10 +685,12 @@ function RateCard({
   return (
     <div
       className={`be-rate-card-col${isSelected ? " be-selected" : ""}${
-        isBestAvailable ? " be-best-available" : ""
+        isBestAvailable || highlightLabel ? " be-best-available" : ""
       }`}
     >
       <div className="be-rate-card-header">
+        {/* config.highlightRatePlan: the site's own label for this rate plan */}
+        {highlightLabel && <span className="be-best-available-ribbon">{highlightLabel}</span>}
         {/* config.highlightBestAvailable: the cheapest bookable rate across all rooms */}
         {isBestAvailable && (
           <span className="be-best-available-ribbon">
@@ -885,10 +889,16 @@ function RoomRow({
   isDayUse,
   forceSoldOut = false,
   bestRateId = null,
+  highlightLabelFor,
 }) {
   const config = useConfig();
   // Bookable: has inventory and isn't forced sold out (config.dayUseSameDayCutoffHour).
   const isBookable = room?.MinInventory > 0 && !forceSoldOut;
+  // config.lowInventoryThreshold: "Only N rooms left" from the room's live inventory.
+  const roomsLeft = Number(room?.MinInventory);
+  const showRoomsLeft = isBookable && roomsLeft <= Number(config.lowInventoryThreshold || 0);
+  const roomHighlightLabel =
+    standardEntries.map(({ rate }) => highlightLabelFor?.(room, rate) || "").find(Boolean) || "";
   const gridRef = useRef(null);
   const expandWrapperRef = useRef(null);
   const fullDescription = richTextPlain(room?.RoomDescription || "");
@@ -986,7 +996,15 @@ function RoomRow({
                   {config.bestAvailableLabel || "Best Available"}
                 </span>
               )}
+              {roomHighlightLabel && (
+                <span className="be-best-available-badge">{roomHighlightLabel}</span>
+              )}
             </div>
+            {showRoomsLeft && (
+              <p className="be-room-row-left">
+                Only {roomsLeft} room{roomsLeft === 1 ? "" : "s"} left
+              </p>
+            )}
             <div className="be-room-row-meta">
               {sizeLabel && (
                 <span>
@@ -1182,6 +1200,7 @@ function RoomRow({
                         isBestAvailable={
                           bestRateId != null && String(rate.RateId) === String(bestRateId)
                         }
+                        highlightLabel={highlightLabelFor?.(room, rate) || ""}
                       />
                     );
                   })}
@@ -1469,8 +1488,54 @@ export function StayStep({ onRoomsSelected }) {
         .filter(Boolean)
         .join(", "),
       utmSource,
+      selectedRoom,
       ...extra,
     });
+  };
+
+  // For config.transformTrackingPayload only: the room and rate plan an event is about, with its cost
+  // for this stay and the active room's guests. `tax` includes every tax (`taxByName`: each one); `total` is what the cart
+  // would show for it.
+  const trackedOffer = (room, mapping, rate) => {
+    if (typeof config?.transformTrackingPayload !== "function" || !room || !rate) return undefined;
+    const slot = selectedRoom?.[currentRoomIndex] || {};
+    const totals = computeStayTotals({
+      selectedRoom: [
+        {
+          ...slot,
+          infantAge: propertyInfantAge,
+          ...buildRoomSelection(room, mapping, rate, slot.adults ?? 1),
+        },
+      ],
+      selectedStartDate,
+      selectedEndDate,
+      selectedAddOns: [],
+      addonAmountTotal: 0,
+      addonTaxTotal: 0,
+    });
+    return {
+      roomId: room.RoomId,
+      roomName: room.RoomName,
+      rateId: rate.RateId,
+      rateName: rate.RateName,
+      minRate: getRoomMinRate(room, slot.adults ?? 1) || 0,
+      tax: totals.gstTotal,
+      taxByName: totals.taxByName,
+      total: totals.grandTotal,
+    };
+  };
+  // The cheapest bookable offer in a room list (the "rate fetched" event).
+  const cheapestTrackedOffer = (property, roomList) => {
+    if (typeof config?.transformTrackingPayload !== "function") return undefined;
+    return roomList
+      .filter((room) => room?.MinInventory > 0)
+      .flatMap((room) =>
+        getStandardRateEntries(property, room).map(({ rate, mapping }) =>
+          trackedOffer(room, mapping, rate),
+        ),
+      )
+      .filter((offer) => offer?.total > 0)
+      .sort((a, b) => a.total - b.total)[0];
   };
 
   // config.onAnalyticsEvent (see utils/analytics.js) — same common search
@@ -1597,6 +1662,8 @@ export function StayStep({ onRoomsSelected }) {
   const contentPropertyRef = useRef(null);
   const inventoryRoomsRef = useRef(null);
   const hasSearchedRef = useRef(false);
+  // config.showInvalidPromoMessage: STAAH's message when it refused the promo code, else "".
+  const promoErrorRef = useRef("");
 
   // Converts "valid search criteria first became available" (direct URL
   // hydration with a propertyId/dates already in the query string, or
@@ -1744,6 +1811,10 @@ export function StayStep({ onRoomsSelected }) {
   // that's whatever just hydrated in; on a real Search click or a location
   // change, that's whatever the guest just confirmed.
   useEffect(() => {
+    // Nothing has been searched yet: the bootstrap effect above commits the first search as soon as the
+    // hotel and dates are known. Without this a page that opens with both loaded every rate twice, and
+    // one that fills in the hotel a moment later reported a missing hotel.
+    if (!searchTrigger) return;
     if (!checkInParam || !checkOutParam) return;
     if (!selectedPropertyId) {
       // Ported from Filterbar.js's fetchContentApi/fetchRatePrices guard
@@ -1768,6 +1839,7 @@ export function StayStep({ onRoomsSelected }) {
       setIsRatesRefreshing(true);
       setError(null);
       hasSearchedRef.current = true;
+      promoErrorRef.current = "";
       // Ported from StayStep.js's own fetchRateApi (~611-629) — fired on
       // entry, before the fetch itself runs. ApiName/ApiUrl here reflect
       // the actual request this triggers (getRoomsRates' CMS GetRoomsRates
@@ -1827,6 +1899,12 @@ export function StayStep({ onRoomsSelected }) {
               }
             : contentProperty;
         inventoryRoomsRef.current = withPromoMember.inventoryRooms;
+        promoErrorRef.current =
+          config.showInvalidPromoMessage === true && inventoryData?.errtype === "promocode"
+            ? inventoryData?.message || "This Promo Code is invalid or has expired"
+            : "";
+        // A refused code has no rates, so nothing may be listed for it.
+        if (promoErrorRef.current) inventoryRoomsRef.current = [];
 
         applyMerge(true);
       } catch (err) {
@@ -1956,9 +2034,10 @@ export function StayStep({ onRoomsSelected }) {
 
     if (!property || availableRooms.length === 0) {
       setError(
-        isDayUse
-          ? "No day use rooms available for the selected date."
-          : "No rooms available for the selected dates.",
+        promoErrorRef.current ||
+          (isDayUse
+            ? "No day use rooms available for the selected date."
+            : "No rooms available for the selected dates."),
       );
       setRateResponse(null);
       setFilteredRooms([]);
@@ -1966,10 +2045,11 @@ export function StayStep({ onRoomsSelected }) {
       if (trackFetch) {
         // Ported from Filterbar.js's fetchRatePrices (~1790-1868, three
         // near-identical empty-result branches collapsed to one here).
-        trackCta("No rate plan found", {
+        trackCta(promoErrorRef.current ? "Invalid Promocode" : "No rate plan found", {
           apiName: "GetRoomsRates",
           apiUrl: `${config?.cmsRoomRatesBaseUrl || ""}/rates/GetRoomsRates?RequestType=bedata&PropertyId=${selectedPropertyId}&Product=yes&CheckInDate=${checkInParam}&CheckOutDate=${checkOutParam}&PromoCode=${promoCodeContext || ""}`,
           apiErrorCode: "1176",
+          ...(promoErrorRef.current ? { apiMessage: promoErrorRef.current } : {}),
         });
       }
     } else {
@@ -2006,6 +2086,7 @@ export function StayStep({ onRoomsSelected }) {
             apiStatus: "200",
             apiMessage: "Success",
             roomsName: availableRooms.map((r) => r?.RoomName).filter(Boolean).join(", "),
+            offer: cheapestTrackedOffer(property, availableRooms),
           });
           const minRates = availableRooms.map(roomMinRate).filter((r) => r > 0);
           trackAnalytics("view_property", {
@@ -2108,7 +2189,9 @@ export function StayStep({ onRoomsSelected }) {
   useEffect(() => {
     if (!preselectRoomName || filteredRooms.length === 0) return;
     const target = preselectRoomName.trim().toLowerCase();
+    // A site that knows the room's real STAAH RoomId can pass that instead of a name.
     const matched =
+      filteredRooms.find((r) => String(r?.RoomId ?? "").toLowerCase() === target) ||
       filteredRooms.find(
         (r) => (r?.RoomName || "").trim().toLowerCase() === target,
       ) ||
@@ -2197,6 +2280,14 @@ export function StayStep({ onRoomsSelected }) {
       roomsName: selection?.roomName,
       packageName: selection?.roomPackage,
       isCartOpen: true,
+      selectedRoom: updated,
+      offer: trackedOffer(
+        (rateResponse?.RoomData || []).find((r) => r?.RoomId === selection?.roomId),
+        (rateResponse?.Mapping || []).find(
+          (m) => m?.RoomId === selection?.roomId && m?.RateId === selection?.rateId,
+        ),
+        (rateResponse?.RateData || []).find((r) => r?.RateId === selection?.rateId),
+      ),
     });
     const rateContent = (rateResponse?.RateData || []).find(
       (r) => r?.RateId === selection?.rateId,
@@ -2526,6 +2617,28 @@ export function StayStep({ onRoomsSelected }) {
     });
   }
 
+  // config.highlightRatePlan: the site's label for a rate plan ("" for none).
+  const highlightLabelFor =
+    typeof config.highlightRatePlan === "function"
+      ? (room, rate) =>
+          config.highlightRatePlan({
+            propertyId: selectedPropertyId,
+            checkIn: checkInParam,
+            checkOut: checkOutParam,
+            rooms: searchRooms,
+            roomId: room?.RoomId,
+            rateId: rate?.RateId,
+          }) || ""
+      : undefined;
+  // config.noRoomsForGuestsMessage: rooms exist for these dates, but none fits this party.
+  const noRoomsForGuests =
+    hasSearchedRef.current && filteredRooms?.length > 0 && rooms.length === 0
+      ? resolveHotelFlag(config.noRoomsForGuestsMessage, {
+          adults: activeSlot?.adults ?? 1,
+          children: activeSlot?.children ?? 0,
+        })
+      : "";
+
   const roomsListKey = rooms.map((r) => r.RoomId).join(",");
   useEffect(() => {
     if (rooms.length === 0) return;
@@ -2593,7 +2706,7 @@ export function StayStep({ onRoomsSelected }) {
         rooms.length === 0 && (
           <div className="be-stay-empty">
             {hasSearchedRef.current
-              ? "No rooms available for the selected dates."
+              ? noRoomsForGuests || "No rooms available for the selected dates."
               : "Select a destination and dates above to see available rooms."}
           </div>
         )}
@@ -2670,6 +2783,7 @@ export function StayStep({ onRoomsSelected }) {
               user={user}
               isDayUse={isDayUse}
               forceSoldOut={dayUseCutoffPassed}
+              highlightLabelFor={highlightLabelFor}
               bestRateId={
                 bestAvailable && bestAvailable.roomId === room.RoomId
                   ? bestAvailable.rateId

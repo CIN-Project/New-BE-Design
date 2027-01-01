@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import toast, { Toaster } from "react-hot-toast";
-import { useConfig } from "../../config/configContext.js";
+import { resolveHotelFlag, useConfig } from "../../config/configContext.js";
 import { useSearchContext } from "../../context/SearchContext.js";
 import { useCartContext } from "../../context/CartContext.js";
 import { useStayContext } from "../../context/StayContext.js";
@@ -17,6 +17,7 @@ import { postBookingWidged } from "../../api/tracking.js";
 import { emitAnalyticsEvent, guestTotals } from "../../utils/analytics.js";
 import { encodeBase64 } from "../../utils/base64.js";
 import { formatIsoDate } from "../../utils/date.js";
+import { findFirstAvailableDate } from "../../utils/calendarRates.js";
 import "./SearchBar.css";
 
 /**
@@ -92,11 +93,41 @@ export function SearchBar({
     isDateSoldOut: resolvedIsDateSoldOut,
     isDateRateLoading,
     handleCalendarMonthChange,
+    ratesPropertyId,
+    dayRateVersion,
   } = useCalendarRates(search.selectedPropertyId, {
     getDayRate,
     isDateSoldOut,
     isDayUse: search.isDayUse,
   });
+
+  // config.selectFirstAvailableDate: once the hotel's calendar is in, move a stay the engine filled in
+  // itself to the hotel's first night with a rate. Dates the guest or a link chose are never moved.
+  useEffect(() => {
+    const auto = search.autoStayDates;
+    if (!auto || search.isDayUse || !ratesPropertyId) return;
+    if (ratesPropertyId !== search.selectedPropertyId) return;
+    if (
+      search.selectedStartDate?.getTime() !== auto.start ||
+      search.selectedEndDate?.getTime() !== auto.end
+    ) {
+      return;
+    }
+    const enabled = resolveHotelFlag(config.selectFirstAvailableDate, {
+      propertyId: search.selectedPropertyId,
+      propertyName: search.selectedPropertyName,
+    });
+    if (enabled !== true) return;
+    const first = findFirstAvailableDate({
+      getDayRate: resolvedGetDayRate,
+      isDateSoldOut: resolvedIsDateSoldOut,
+    });
+    if (!first || first.getTime() === auto.start) return;
+    const end = new Date(first);
+    end.setDate(end.getDate() + 1);
+    search.applyAutoStayDates(first, end);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ratesPropertyId, dayRateVersion, search.selectedPropertyId]);
 
   const widgetRef = useRef(null);
   const destModalRef = useRef(null);

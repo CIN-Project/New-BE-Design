@@ -31,7 +31,9 @@ export function useCalendarRates(
   const dayRateMapRef = useRef({});
   const loadedRangesRef = useRef(new Set());
   const currentPropertyIdRef = useRef(null);
-  const [, setDayRateVersion] = useState(0);
+  const [dayRateVersion, setDayRateVersion] = useState(0);
+  // The hotel the loaded rates belong to (null until its first chunk arrives).
+  const [ratesPropertyId, setRatesPropertyId] = useState(null);
   const [loadingRanges, setLoadingRanges] = useState(() => new Set());
 
   const selfFetchDisabled = Boolean(getDayRate && isDateSoldOut);
@@ -61,6 +63,7 @@ export function useCalendarRates(
         if (pid !== currentPropertyIdRef.current) return;
         dayRateMapRef.current = { ...dayRateMapRef.current, ...data };
         setDayRateVersion((v) => v + 1);
+        setRatesPropertyId(pid);
       })
       .catch(() => {
         loadedRangesRef.current.delete(key);
@@ -84,6 +87,7 @@ export function useCalendarRates(
     dayRateMapRef.current = {};
     loadedRangesRef.current = new Set();
     setDayRateVersion((v) => v + 1);
+    setRatesPropertyId(null);
     setLoadingRanges(new Set());
 
     if (!propertyId || selfFetchDisabled) return;
@@ -147,5 +151,7 @@ export function useCalendarRates(
     isDateSoldOut: resolvedIsDateSoldOut,
     isDateRateLoading,
     handleCalendarMonthChange,
+    ratesPropertyId,
+    dayRateVersion,
   };
 }

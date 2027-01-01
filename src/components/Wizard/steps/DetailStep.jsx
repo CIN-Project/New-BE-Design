@@ -368,6 +368,7 @@ export function GuestDetailsForm({ onComplete }) {
         .join(", "),
       customerGuid: formData.customerGuid,
       utmSource,
+      selectedRoom,
       ...extra,
     });
   };
@@ -741,15 +742,15 @@ export function GuestDetailsForm({ onComplete }) {
         selectedEndDate,
       );
 
-      const { gstTotal, grandTotal, roomSurcharges, nights } =
-        computeStayTotals({
-          selectedRoom,
-          selectedStartDate,
-          selectedEndDate,
-          selectedAddOns,
-          addonAmountTotal,
-          addonTaxTotal,
-        });
+      const stayTotals = computeStayTotals({
+        selectedRoom,
+        selectedStartDate,
+        selectedEndDate,
+        selectedAddOns,
+        addonAmountTotal,
+        addonTaxTotal,
+      });
+      const { gstTotal, grandTotal, roomSurcharges, nights } = stayTotals;
       const totalTaxAmount = gstTotal;
       const surchargeByRoomId = new Map(
         (roomSurcharges || []).map((s) => [s.roomId, s]),
@@ -1072,6 +1073,27 @@ export function GuestDetailsForm({ onComplete }) {
       // already resolved it earlier in the session.
       const clientIp = await getCachedPublicIp();
 
+      // config.bookingDetailsExtras: the site's own fields for the CMS booking record (never the
+      // STAAH reservation).
+      let bookingDetailsExtras = {};
+      if (typeof config?.bookingDetailsExtras === "function") {
+        try {
+          bookingDetailsExtras =
+            config.bookingDetailsExtras({
+              propertyId: selectedPropertyId,
+              propertyName: selectedPropertyName,
+              startDate: selectedStartDate,
+              endDate: selectedEndDate,
+              selectedRoom,
+              promoCode: promoCodeContext ? atob(promoCodeContext) : "",
+              grandTotal,
+              totals: stayTotals,
+            }) || {};
+        } catch {
+          bookingDetailsExtras = {};
+        }
+      }
+
       const finalRequestData2 = {
         property_id: selectedPropertyId?.toString(),
         property_name: selectedPropertyName,
@@ -1138,6 +1160,7 @@ export function GuestDetailsForm({ onComplete }) {
           },
           cancellationPolicyState: stay.cancellationPolicyState || "",
           termsAndConditions: "_",
+          ...bookingDetailsExtras,
         }),
         
         ReservationJson: JSON.stringify(payload),

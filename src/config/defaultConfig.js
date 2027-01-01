@@ -8,10 +8,20 @@ export const defaultConfig = {
   // PascalCase bodies. "v2": MemberLoyaltyApis — /generate-token, /get-otp, /verify-otp, /sign-up
   // with camelCase bodies and { success, code, message, data } replies.
   membersApiFormat: "v1",
-  // Adults pre-filled for the first search room and every room the guest adds (1–4).
+  // Adults pre-filled for the first search room and every room the guest adds (1–maxAdultsPerRoom).
   defaultAdults: 1,
+  // Most adults / children the search's guest picker allows in one room. A room already chosen keeps
+  // its own STAAH limits.
+  maxAdultsPerRoom: 4,
+  maxChildrenPerRoom: 3,
+  // Most rooms in one search ("Add More Rooms" disappears there). null = no limit.
+  maxRooms: null,
   // When true, the search starts on tonight → tomorrow instead of empty dates.
   prefillDefaultDates: false,
+  // When true (with prefillDefaultDates), a stay the guest hasn't chosen moves to the hotel's first
+  // night with a rate when tonight is sold out. Dates picked by the guest or set by a link stay. Also a
+  // function ({ propertyId, propertyName }) => boolean.
+  selectFirstAvailableDate: false,
   // When true, each booking step (room selection → guest details → …) gets its own browser history
   // entry, so the browser's Back button returns to the previous step instead of leaving the page.
   syncWizardStepToUrl: false,
@@ -87,6 +97,20 @@ export const defaultConfig = {
   highlightBestAvailable: false,
   // Text of the best-available ribbon/badge (see highlightBestAvailable).
   bestAvailableLabel: "Best Available",
+  // ({ propertyId, checkIn, checkOut, rooms, roomId, rateId }) => label: marks a rate plan (and its
+  // room) with the site's own label, e.g. the package of a rate-match link. "" for none. null = off.
+  highlightRatePlan: null,
+  // Rooms with this many or fewer left (live STAAH inventory) show "Only N rooms left". 0 = off.
+  lowInventoryThreshold: 0,
+  // When true, a promo code STAAH refuses shows STAAH's own message instead of "No rooms available for
+  // the selected dates."
+  showInvalidPromoMessage: false,
+  // Shown when the hotel has rooms for the dates but none fits the guests: text, or a function
+  // ({ adults, children }) => text. "" keeps "No rooms available for the selected dates."
+  noRoomsForGuestsMessage: "",
+  // When true, the cart has no Modify links and no promo code field. Also a function
+  // ({ propertyId, propertyName, startDate, endDate, rooms }) => boolean.
+  lockCartEdits: false,
   // Links for the member login's "I agree to the Terms & Conditions and Privacy Policy" text (the
   // agreement is required before an OTP is sent and before a new member's profile is saved). Empty
   // shows the text without links.
@@ -157,6 +181,17 @@ export const defaultConfig = {
   // a rate-match price. Return the response (changed or not). A throwing function is logged and
   // the live rates are used. Default null (rates used as they come).
   transformInventory: null,
+
+  // (payload, params) => payload: changes each CMS tracking event (BookingWidged) before it is sent, or
+  // sends the site's own copy. params is what the engine was given: selectedRoom, and for "rate
+  // fetched" / "Select Package And Cart Open" also offer { roomId, roomName, rateId, rateName, minRate,
+  // tax, taxByName, total }. null (default) = sent as is.
+  transformTrackingPayload: null,
+
+  // ({ propertyId, propertyName, startDate, endDate, selectedRoom, promoCode, grandTotal, totals }) => object:
+  // extra fields for the CMS booking record (BookingDetailsJson). The STAAH reservation never gets
+  // them. null (default) = none.
+  bookingDetailsExtras: null,
 
   // Proxy mode: a same-origin path on the host app (e.g. "/api/be-proxy") that every STAAH, CMS
   // and members API call goes through. The host app's server route adds the secrets (STAAH

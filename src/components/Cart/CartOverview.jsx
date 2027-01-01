@@ -104,6 +104,15 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
     addonsDrawerRequest,
     setAddonsDrawerRequest,
   } = useCartContext();
+  // config.lockCartEdits: no Modify links and no promo code changes in the cart.
+  const canEditCart =
+    resolveHotelFlag(config?.lockCartEdits, {
+      propertyId: selectedPropertyId,
+      propertyName: selectedPropertyName,
+      startDate: selectedStartDate,
+      endDate: selectedEndDate,
+      rooms: searchRooms,
+    }) !== true;
   // Phone add-ons drawer (config.mobileAddOnsDrawer): an "Add-ons … Modify" row reopens it.
   const showAddonsRow =
     resolveHotelFlag(config?.enableAddOns, {
@@ -265,9 +274,11 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
         <div className="cart-mobile-collapsed-summary">
           <div className="cart-mobile-collapsed-row">
             <span>{selectedPropertyName || "—"}</span>
-            <span style={modifyLinkStyle} onClick={onModifyProperty}>
-              Modify
-            </span>
+            {canEditCart && (
+              <span style={modifyLinkStyle} onClick={onModifyProperty}>
+                Modify
+              </span>
+            )}
           </div>
           <div className="cart-mobile-collapsed-row">
             <span>
@@ -283,15 +294,19 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                 ? formatDisplayDate(selectedStartDate)
                 : `${formatDisplayDate(selectedStartDate)} - ${formatDisplayDate(selectedEndDate)}`}
             </span>
-            <span style={modifyLinkStyle} onClick={() => setShowDateModal(true)}>
-              Modify
-            </span>
+            {canEditCart && (
+              <span style={modifyLinkStyle} onClick={() => setShowDateModal(true)}>
+                Modify
+              </span>
+            )}
           </div>
           <div className="cart-mobile-collapsed-row">
             <span>{guestsSummary}, {searchRooms?.length || 0} Room{(searchRooms?.length || 0) === 1 ? "" : "s"}</span>
-            <span style={modifyLinkStyle} onClick={() => setShowGuestsModal(true)}>
-              Modify
-            </span>
+            {canEditCart && (
+              <span style={modifyLinkStyle} onClick={() => setShowGuestsModal(true)}>
+                Modify
+              </span>
+            )}
           </div>
           {showAddonsRow ? (
             <div className="cart-mobile-collapsed-row cart-mobile-collapsed-row--addons">
@@ -318,9 +333,11 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
         <div className="cart-section">
           <div className="cart-section-header">
             <h5 className="cart-section-title">Selected Property</h5>
-            <span style={modifyLinkStyle} onClick={onModifyProperty}>
-              Modify
-            </span>
+            {canEditCart && (
+              <span style={modifyLinkStyle} onClick={onModifyProperty}>
+                Modify
+              </span>
+            )}
           </div>
           <p className="cart-line">{selectedPropertyName || "—"}</p>
         </div>
@@ -355,6 +372,7 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
             </div>
           </div>
 
+          {canEditCart && (
           <div className="cart-stay-links">
             <span
               style={modifyLinkStyle}
@@ -384,8 +402,9 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
               </>
             )}
           </div>
+          )}
 
-          {(showPromoInput || promoCodeContext) && (
+          {canEditCart && (showPromoInput || promoCodeContext) && (
             <CouponComponent
               isOpen={showPromoInput}
               onClose={() => setShowPromoInput(false)}
@@ -442,12 +461,14 @@ export function CartOverview({ onModifyRooms, onModifyProperty }) {
                           room?.packageRate ?? room?.roomRateWithTax,
                         )}
                       </p>
-                      <span
-                        style={modifyLinkStyle}
-                        onClick={() => onModifyRooms?.(index)}
-                      >
-                        Modify
-                      </span>
+                      {canEditCart && (
+                        <span
+                          style={modifyLinkStyle}
+                          onClick={() => onModifyRooms?.(index)}
+                        >
+                          Modify
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

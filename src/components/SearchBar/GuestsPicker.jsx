@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useConfig } from "../../config/configContext.js";
+import { guestLimits } from "../../utils/guestLimits.js";
 import "./SearchBar.css";
 
 /**
@@ -49,6 +51,9 @@ export function GuestsPicker({
   minChildAge = 0,
   maxChildAge = 12,
 }) {
+  // config.maxRooms: no "Add More Rooms" once the limit is reached.
+  const canAddRoom = rooms.length < guestLimits(useConfig()).rooms;
+
   // { [roomId]: { adults: bool, children: bool } } — true once a blocked
   // attempt has actually happened for that counter.
   const [blocked, setBlocked] = useState({});
@@ -199,9 +204,11 @@ export function GuestsPicker({
           </div>
         );
       })}
-      <button type="button" className="be-add-room-btn" onClick={onAddRoom}>
-        + Add More Rooms
-      </button>
+      {canAddRoom && (
+        <button type="button" className="be-add-room-btn" onClick={onAddRoom}>
+          + Add More Rooms
+        </button>
+      )}
     </>
   );
 }

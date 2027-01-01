@@ -40,3 +40,17 @@ export function buildCalendarRateLookup(dayRateMap) {
 
   return { getDayRate, isDateSoldOut };
 }
+
+/**
+ * config.selectFirstAvailableDate: the first night from today with a rate, skipping sold-out ones.
+ * null when the loaded calendar runs out first (nothing is moved then).
+ */
+export function findFirstAvailableDate({ getDayRate, isDateSoldOut }, maxDays = 180) {
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  for (let i = 0; i < maxDays; i++) {
+    if (!isDateSoldOut(day)) return getDayRate(day) != null ? day : null;
+    day.setDate(day.getDate() + 1);
+  }
+  return null;
+}

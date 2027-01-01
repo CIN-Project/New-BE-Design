@@ -219,6 +219,14 @@
   vertical-align: middle;
 }
 
+/* config.lowInventoryThreshold: "Only N rooms left" */
+.be-room-row-left {
+  margin: 0 0 0.4rem;
+  color: #c0392b;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .be-room-sold-out-badge {
   display: inline-flex;
   align-items: center;

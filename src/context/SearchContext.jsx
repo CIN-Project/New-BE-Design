@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { createDomainContext } from "./createDomainContext.js";
 import { useConfig } from "../config/configContext.js";
 import { captureAttributionFromWindow } from "../utils/attribution.js";
+import { guestLimits } from "../utils/guestLimits.js";
 
 const initialState = {
   selectedPropertyId: null,
@@ -79,6 +80,10 @@ const initialState = {
   // its hasSearchedRef comment), and after that, only again on an explicit
   // Search click (SearchBar.jsx's handleSubmit calls commitSearch()).
   searchTrigger: 0,
+  // { start, end } (ms) of the stay the engine filled in itself (config.prefillDefaultDates, then
+  // config.selectFirstAvailableDate), null once the guest or a link has chosen dates. Only such an
+  // automatic stay may be moved off a sold-out day.
+  autoStayDates: null,
 };
 
 const { Provider, useDomainContext } = createDomainContext(
@@ -86,10 +91,10 @@ const { Provider, useDomainContext } = createDomainContext(
   initialState,
 );
 
-// config.defaultAdults, clamped to the guest picker's own 1–4 range.
+// config.defaultAdults, clamped to the guest picker's own range (1–4, or config.maxAdultsPerRoom).
 function defaultAdultsFrom(config) {
   const n = Math.round(Number(config?.defaultAdults));
-  return Number.isFinite(n) ? Math.min(4, Math.max(1, n)) : 1;
+  return Number.isFinite(n) ? Math.min(guestLimits(config).adults, Math.max(1, n)) : 1;
 }
 
 // Tonight → tomorrow at local midnight (the same shape the date picker sets).
@@ -98,7 +103,11 @@ function defaultStayDates() {
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(start.getDate() + 1);
-  return { selectedStartDate: start, selectedEndDate: end };
+  return {
+    selectedStartDate: start,
+    selectedEndDate: end,
+    autoStayDates: { start: start.getTime(), end: end.getTime() },
+  };
 }
 
 export function SearchProvider({ children }) {
@@ -129,13 +138,25 @@ export function useSearchContext() {
     }
     ctx.setSelectedStartDate(startDate);
     ctx.setSelectedEndDate(endDate);
+    ctx.setAutoStayDates(null);
+  };
+
+  // config.selectFirstAvailableDate: moves the automatic stay, keeping it marked as automatic.
+  const applyAutoStayDates = (startDate, endDate) => {
+    ctx.setSelectedStartDate(startDate);
+    ctx.setSelectedEndDate(endDate);
+    ctx.setAutoStayDates({ start: startDate.getTime(), end: endDate.getTime() });
   };
 
   const addSearchRoom = () => {
-    ctx.setSearchRooms((rooms) => [
-      ...rooms,
-      { id: Date.now(), adults: defaultAdultsFrom(config), children: 0, childAges: [] },
-    ]);
+    ctx.setSearchRooms((rooms) =>
+      rooms.length >= guestLimits(config).rooms
+        ? rooms
+        : [
+            ...rooms,
+            { id: Date.now(), adults: defaultAdultsFrom(config), children: 0, childAges: [] },
+          ],
+    );
   };
 
   const removeSearchRoom = (id) => {
@@ -159,7 +180,7 @@ export function useSearchContext() {
       rooms.map((r) => {
         if (r.id !== id) return r;
         const current = r[field];
-        const max = maxOverride ?? (field === "adults" ? 4 : 3);
+        const max = maxOverride ?? guestLimits(config)[field];
         const next =
           operation === "inc"
             ? Math.min(max, current + 1)
@@ -218,6 +239,7 @@ export function useSearchContext() {
   return {
     ...ctx,
     setSelectedDates,
+    applyAutoStayDates,
     addSearchRoom,
     removeSearchRoom,
     updateSearchRoomGuests,
